@@ -35,6 +35,14 @@ def _softmax_positive(logits: list[float]) -> float:
     if len(logits) == 1:
         val = float(logits[0])
         return val if 0.0 <= val <= 1.0 else _safe_sigmoid(val)
+    # Some exported ONNX graphs (e.g. GPTCache/albert-duplicate-onnx) already
+    # include a final Softmax node and output [p_neg, p_pos] summing to 1.0.
+    if (
+        len(logits) == 2
+        and all(0.0 <= x <= 1.0 for x in logits)
+        and abs((logits[0] + logits[1]) - 1.0) < 1e-3
+    ):
+        return float(logits[1])
     m = max(logits)
     exps = [math.exp(max(-500.0, x - m)) for x in logits]
     return exps[1] / sum(exps)
@@ -117,12 +125,15 @@ class OnnxCrossEncoderVerifier:
             padding=True,
             truncation=True,
             max_length=256,
+            return_token_type_ids=True,
             return_tensors="np",
         )
         input_names = {inp.name for inp in session.get_inputs()}  # type: ignore[attr-defined]
         feeds = {
             k: np.asarray(v, dtype=np.int64) for k, v in encoded.items() if k in input_names
         }
+        if "token_type_ids" in input_names and "token_type_ids" not in feeds:
+            feeds["token_type_ids"] = np.zeros_like(feeds["input_ids"], dtype=np.int64)
         outputs = session.run(None, feeds)  # type: ignore[attr-defined]
         logits = [float(x) for x in outputs[0][0]]
         return _softmax_positive(logits)
