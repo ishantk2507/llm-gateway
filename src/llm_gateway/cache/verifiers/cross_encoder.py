@@ -1,10 +1,9 @@
 """L2 PyTorch Cross-Encoder verifier using sentence-transformers.
 
 Reads ``(stored_prompt, query_prompt)`` jointly with full cross-attention so
-single-word semantic flips (e.g., "linked list" vs "doubly linked list") are
-caught while legitimate synonym paraphrases can be promoted from the near-miss
-band. Runs inside a dedicated ThreadPoolExecutor so CPU inference never blocks
-FastAPI's async event loop.
+single-word semantic flips are caught while legitimate synonym paraphrases can
+be promoted from the near-miss band. Runs inside a dedicated ThreadPoolExecutor
+so CPU inference never blocks FastAPI's async event loop.
 """
 
 from __future__ import annotations
@@ -18,10 +17,34 @@ from llm_gateway.cache.verifiers.base import VerificationResult
 
 
 def _to_probability(raw_score: float) -> float:
-    """Normalize logits or probabilities into [0, 1]."""
-    if 0.0 <= raw_score <= 1.0:
-        return float(raw_score)
-    return 1.0 / (1.0 + math.exp(-float(raw_score)))
+    """Monotonically clamp finite scores into [0.0, 1.0].
+
+    Raises ValueError on non-finite inputs (NaN / +/-inf) so corrupted scorer
+    outputs are explicitly rejected by callers instead of leaking silently.
+    """
+    val = float(raw_score)
+    if not math.isfinite(val):
+        raise ValueError(f"non-finite cross-encoder score: {raw_score!r}")
+    if val <= 0.0:
+        return 0.0
+    if val >= 1.0:
+        return 1.0
+    return val
+
+
+def _stable_softmax_positive(logits: list[float]) -> float:
+    """Numerically stable max-shifted softmax for 2-class cross-encoder logits."""
+    vals = [float(v) for v in logits]
+    if any(not math.isfinite(v) for v in vals):
+        raise ValueError(f"non-finite cross-encoder logits: {logits!r}")
+    if len(vals) == 2 and all(0.0 <= v <= 1.0 for v in vals) and abs((vals[0] + vals[1]) - 1.0) < 1e-3:
+        return vals[1]
+    m = max(vals)
+    exps = [math.exp(max(-500.0, v - m)) for v in vals]
+    total = sum(exps)
+    if total == 0.0:
+        return 0.0
+    return exps[1] / total
 
 
 class CrossEncoderVerifier:
@@ -48,7 +71,12 @@ class CrossEncoderVerifier:
 
     def _load_model(self) -> object:
         if self._model is None:
-            from sentence_transformers import CrossEncoder
+            try:
+                from sentence_transformers import CrossEncoder
+            except ImportError as exc:
+                raise RuntimeError(
+                    "CrossEncoderVerifier requires sentence-transformers — run `uv sync`"
+                ) from exc
 
             self._model = CrossEncoder(self._model_name)
         return self._model
@@ -58,10 +86,8 @@ class CrossEncoderVerifier:
             return _to_probability(float(self._scorer(stored_prompt, query_prompt)))
         model = self._load_model()
         raw = model.predict([(stored_prompt, query_prompt)])[0]  # type: ignore[attr-defined]
-        # Handle 2-class logits (e.g., [not_duplicate, duplicate]) or scalar score
         if hasattr(raw, "__len__") and len(raw) >= 2:
-            exp_vals = [math.exp(float(v)) for v in raw]
-            return exp_vals[1] / sum(exp_vals)
+            return _stable_softmax_positive([float(v) for v in raw])
         return _to_probability(float(raw))
 
     async def verify(
@@ -71,13 +97,32 @@ class CrossEncoderVerifier:
         *,
         similarity: float | None = None,
     ) -> VerificationResult:
-        if not stored_prompt or not query_prompt:
+        if not query_prompt or not query_prompt.strip():
+            return VerificationResult(
+                allowed=False, reason="cross_encoder_reject(empty_query)", backend=self.name
+            )
+        if stored_prompt == "":
             return VerificationResult(allowed=True, backend=self.name)
+        if not stored_prompt.strip():
+            return VerificationResult(
+                allowed=False,
+                reason="cross_encoder_reject(empty_stored_prompt)",
+                backend=self.name,
+            )
 
         loop = asyncio.get_running_loop()
-        prob = await loop.run_in_executor(
-            self._executor, self._score_sync, stored_prompt, query_prompt
-        )
+        try:
+            prob = await loop.run_in_executor(
+                self._executor, self._score_sync, stored_prompt, query_prompt
+            )
+        except ValueError as exc:
+            return VerificationResult(
+                allowed=False,
+                score=None,
+                reason=f"cross_encoder_reject({exc})",
+                backend=self.name,
+            )
+
         if prob >= self._threshold:
             return VerificationResult(allowed=True, score=round(prob, 4), backend=self.name)
         return VerificationResult(

@@ -1,3 +1,22 @@
+### 0.6.0 — Phase 6: Modular Semantic Cache Verifiers, Adversarial Hardening & Live Model Discovery
+
+- **Modular verifier package (`src/llm_gateway/cache/verifiers/`):**
+  - Unified async `CacheVerifier` protocol (`base.py`) with a single `GW_CACHE__VERIFIER_BACKEND` / `create_app(verifier_backend=...)` toggle across `none`, `lexical`, `cross_encoder`, and `onnx`.
+  - L1 deterministic verifier (`lexical.py`): pure-Python (~0.01–0.05 ms) guard checking negation multiplicity/scope, polarity/temporal flips, ordered numerics/decimals/percentages/units/versions, math & code operators, directional operand swaps (`USD -> INR`), and Unicode/non-Latin scripts without corpus stopword poisoning.
+  - L2 neural verifiers (`cross_encoder.py`, `onnx.py`) + two-stage `HybridVerifier` (`hybrid.py`): runs L1 hard constraints first, then joint cross-attention verification in a `ThreadPoolExecutor` with optional near-miss band promotion.
+  - Cross-device reproducibility: declared `[project.optional-dependencies] onnx` in `pyproject.toml` (`uv sync --extra onnx`), mapped `GPTCache/albert-duplicate-onnx` to `albert-base-v2` tokenizer, enabled `token_type_ids`, prevented double-softmax on pre-normalized ONNX graphs, and added numerically stable softmax/clamping with non-finite rejection.
+- **Cache safety & concurrency hardening (`policy.py`, `semantic.py`, `service.py`):**
+  - Scoped exact and semantic cache keys by `system` prompt + `max_tokens` + `stop` to prevent cross-persona collisions.
+  - Fixed `gpt-oss` / `openai/gpt-oss-*` cache family routing to `groq` instead of `openai`/`other`.
+  - Serialized FAISS and SQLite access under `asyncio.Lock`, switched index persistence to cross-platform atomic temp-file + `os.replace`, scanned remaining top-k candidates after a verifier rejection, and closed the embedder executor in `aclose()`.
+- **Expanded golden evaluation & red-team suite:**
+  - Expanded `evals/cache_golden_set.jsonl` to 101 labeled pairs (61 adversarial + 40 paraphrases) and implemented `benchmarks/threshold_sweep.py` tracking Precision, Recall, **FPR**, **F0.5** (precision-weighted), **Macro F1**, and average verify latency across all backends.
+  - Added 61 red-team edge-case tests (`tests/unit/test_adversarial_edge_cases.py`) + 20 verifier/toggle unit tests (`tests/unit/test_cache_verifier.py`) — all 81 passing.
+- **Live multi-provider model discovery (ADR-0008):**
+  - Added `DiscoveredModel` + `ProviderAdapter.list_models()` for **Google Gemini** (`nextPageToken` pagination), **OpenAI**, **Groq** (filtering inactive models + context windows), and **Anthropic** (`after_id` cursor pagination).
+  - Added TTL-cached `ModelCatalog` (`providers/catalog.py`) + standalone CLI + OpenAI-compatible `GET /v1/models` endpoint (`?provider=...&chat_only=true&refresh=true`).
+- **Repository cleanup:** Removed 7 empty 0-byte placeholder stubs (`routes_embeddings.py`, `locustfile.py`, `DEMO.md`, `CONTRIBUTING.md`, `scripts/demo.sh`, `scripts/chaos.sh`, `scripts/seed_cache.py`), added MIT `LICENSE`, and updated `README.md` and `docs/BENCHMARKS.md` with measured data.
+
 ## Phase 5: hardening
 
 - Circuit breakers per provider (closed → open at ≥50% of a full 20-outcome

@@ -13,6 +13,7 @@ miss and nothing lower can qualify (scores sort descending).
 from __future__ import annotations
 
 import asyncio
+import os
 import sqlite3
 import time
 from dataclasses import dataclass
@@ -27,7 +28,7 @@ from llm_gateway.cache.verifiers import CacheVerifier, VerifierBackend, build_ve
 from llm_gateway.config import CacheSettings
 from llm_gateway.schemas.openai_api import ChatCompletionResponse
 
-TOP_K = 5
+TOP_K = 8
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS cache_entries (
@@ -68,7 +69,7 @@ class SemanticCache:
         self._embedder = embedder
         self._settings = settings
         self._index_path = Path(index_path)
-        self._lock = asyncio.Lock()  # serializes index/db mutations, not searches
+        self._lock = asyncio.Lock()  # serializes FAISS index & SQLite access safely
         self._verifier: CacheVerifier | None = (
             verifier
             if verifier is not None
@@ -77,6 +78,7 @@ class SemanticCache:
 
         db_path = Path(db_path)
         db_path.parent.mkdir(parents=True, exist_ok=True)
+        self._index_path.parent.mkdir(parents=True, exist_ok=True)
         self._db = sqlite3.connect(db_path, check_same_thread=False)
         self._db.execute(_SCHEMA)
         self._ensure_prompt_text_column()
@@ -91,81 +93,98 @@ class SemanticCache:
     # ── lookup ─────────────────────────────────────────────────────────────
 
     async def lookup(self, prompt: str, family: str) -> SemanticResult:
-        if self._index.ntotal == 0:
-            return SemanticResult("miss")
         vector = await self._embedder.embed(prompt)
-        loop = asyncio.get_running_loop()
-        scores, ids = await loop.run_in_executor(None, self._search, vector)
         now = time.time()
+        candidates: list[tuple[float, str, str]] = []
+        expired_ids: list[int] = []
 
-        for score, faiss_id in zip(scores[0], ids[0], strict=True):
-            if faiss_id == -1:
-                continue
-            row = await asyncio.to_thread(self._fetch_row, int(faiss_id))
-            if row is None:
-                continue  # index/db drift — skip, don't crash
-            _, row_family, response_json, _, expires_at, stored_prompt = row
-            if row_family != family:
-                continue
-            if expires_at <= now:
-                await self._remove(int(faiss_id))  # lazy expiry
-                continue
+        async with self._lock:
+            if self._index.ntotal == 0:
+                return SemanticResult("miss")
+            scores, ids = await asyncio.to_thread(self._search, vector)
+            for score, faiss_id in zip(scores[0], ids[0], strict=True):
+                if faiss_id == -1:
+                    continue
+                row = self._fetch_row(int(faiss_id))
+                if row is None:
+                    continue  # index/db drift — skip, don't crash
+                _, row_family, response_json, _, expires_at, stored_prompt = row
+                if row_family != family:
+                    continue
+                if expires_at <= now:
+                    expired_ids.append(int(faiss_id))
+                    continue
+                if float(score) < self._settings.near_miss_floor:
+                    break  # below the floor — nothing lower can qualify
+                candidates.append((float(score), response_json, stored_prompt))
+
+            if expired_ids:
+                self._index.remove_ids(np.asarray(expired_ids, dtype=np.int64))
+                self._delete_rows(expired_ids)
+                self._write_index_atomic()
+
+        first_near_miss: SemanticResult | None = None
+        for score, response_json, stored_prompt in candidates:
             if score >= self._settings.similarity_threshold:
                 if self._verifier is not None and stored_prompt:
                     verdict = await self._verifier.verify(
-                        stored_prompt, prompt, similarity=float(score)
+                        stored_prompt, prompt, similarity=score
                     )
                     if not verdict.allowed:
-                        return SemanticResult(
-                            "near_miss",
-                            float(score),
-                            near_miss_reason=f"verifier_reject:{verdict.backend}",
-                            guard_reason=verdict.reason,
-                        )
+                        if first_near_miss is None:
+                            first_near_miss = SemanticResult(
+                                "near_miss",
+                                score,
+                                near_miss_reason=f"verifier_reject:{verdict.backend}",
+                                guard_reason=verdict.reason,
+                            )
+                        continue  # check candidates #2..K before giving up
                 return SemanticResult(
-                    "hit", float(score), ChatCompletionResponse.model_validate_json(response_json)
+                    "hit", score, ChatCompletionResponse.model_validate_json(response_json)
                 )
-            if score >= self._settings.near_miss_floor:
-                # Neural L2 verifiers (Cross-Encoder / ONNX) can promote true
-                # synonym paraphrases from the ambiguous near-miss band.
-                if (
-                    self._verifier is not None
-                    and self._verifier.supports_near_miss_promotion
-                    and stored_prompt
-                ):
-                    verdict = await self._verifier.verify(
-                        stored_prompt, prompt, similarity=float(score)
-                    )
-                    if verdict.allowed:
-                        return SemanticResult(
-                            "hit",
-                            float(score),
-                            ChatCompletionResponse.model_validate_json(response_json),
-                        )
+
+            # Ambiguous near-miss band [near_miss_floor, similarity_threshold)
+            if (
+                self._verifier is not None
+                and self._verifier.supports_near_miss_promotion
+                and stored_prompt
+            ):
+                verdict = await self._verifier.verify(stored_prompt, prompt, similarity=score)
+                if verdict.allowed:
                     return SemanticResult(
+                        "hit",
+                        score,
+                        ChatCompletionResponse.model_validate_json(response_json),
+                    )
+                if first_near_miss is None:
+                    first_near_miss = SemanticResult(
                         "near_miss",
-                        float(score),
+                        score,
                         near_miss_reason=f"verifier_reject:{verdict.backend}",
                         guard_reason=verdict.reason,
                     )
-                return SemanticResult("near_miss", float(score), near_miss_reason="threshold_band")
-            break  # below the floor — nothing lower can qualify
-        return SemanticResult("miss")
+                continue
+
+            if first_near_miss is None:
+                first_near_miss = SemanticResult(
+                    "near_miss", score, near_miss_reason="threshold_band"
+                )
+
+        return first_near_miss if first_near_miss is not None else SemanticResult("miss")
 
     # ── store ──────────────────────────────────────────────────────────────
 
     async def store(
         self, prompt: str, family: str, prompt_hash: str, response: ChatCompletionResponse
     ) -> None:
-        if self._index.ntotal >= self._settings.max_semantic_entries:
-            await self._evict_oldest()  # ADR-0005: memory grows linearly; bounded here
         vector = await self._embedder.embed(prompt)
         async with self._lock:
+            if self._index.ntotal >= self._settings.max_semantic_entries:
+                self._evict_oldest_locked()
             faiss_id = self._next_id
             self._next_id += 1
             now = time.time()
-            await asyncio.to_thread(
-                self._insert_row,
+            self._insert_row(
                 faiss_id,
                 prompt_hash,
                 family,
@@ -174,33 +193,34 @@ class SemanticCache:
                 now + self._settings.semantic_ttl_seconds,
                 prompt,
             )
-            # add_with_ids on a flat index is µs–ms at v1 scale — inline under the lock
             self._index.add_with_ids(
                 np.reshape(vector, (1, -1)), np.asarray([faiss_id], dtype=np.int64)
             )
-            await asyncio.to_thread(faiss.write_index, self._index, str(self._index_path))
+            self._write_index_atomic()
 
     # ── invalidation ──────────────────────────────────────────────────────
 
     async def remove_by_prompt_hash(self, target: str) -> int:
-        ids = await asyncio.to_thread(
-            self._ids_matching,
-            "SELECT faiss_id FROM cache_entries WHERE prompt_hash = ?",
-            (target,),
-        )
-        return await self._remove_ids_list(ids)
+        async with self._lock:
+            ids = self._ids_matching(
+                "SELECT faiss_id FROM cache_entries WHERE prompt_hash = ?",
+                (target,),
+            )
+            return self._remove_ids_locked(ids)
 
     async def remove_by_family(self, family: str) -> int:
-        ids = await asyncio.to_thread(
-            self._ids_matching,
-            "SELECT faiss_id FROM cache_entries WHERE model_family = ?",
-            (family,),
-        )
-        return await self._remove_ids_list(ids)
+        async with self._lock:
+            # Match both bare family ("openai") and system-scoped ("openai:<hash>")
+            ids = self._ids_matching(
+                "SELECT faiss_id FROM cache_entries WHERE model_family = ? OR model_family LIKE ?",
+                (family, f"{family}:%"),
+            )
+            return self._remove_ids_locked(ids)
 
     async def flush_all(self) -> int:
-        ids = await asyncio.to_thread(self._ids_matching, "SELECT faiss_id FROM cache_entries", ())
-        return await self._remove_ids_list(ids)
+        async with self._lock:
+            ids = self._ids_matching("SELECT faiss_id FROM cache_entries", ())
+            return self._remove_ids_locked(ids)
 
     # ── internals ──────────────────────────────────────────────────────────
 
@@ -211,33 +231,33 @@ class SemanticCache:
                 "ALTER TABLE cache_entries ADD COLUMN prompt_text TEXT NOT NULL DEFAULT ''"
             )
 
+    def _write_index_atomic(self) -> None:
+        tmp_path = self._index_path.with_suffix(self._index_path.suffix + ".tmp")
+        faiss.write_index(self._index, str(tmp_path))
+        os.replace(tmp_path, self._index_path)
+
     async def aclose(self) -> None:
         if self._verifier is not None:
             await self._verifier.aclose()
+        await self._embedder.aclose()
         async with self._lock:
-            faiss.write_index(self._index, str(self._index_path))
-        await asyncio.to_thread(self._db.close)
+            self._write_index_atomic()
+            self._db.close()
 
-    async def _remove(self, faiss_id: int) -> None:
-        await self._remove_ids_list([faiss_id])
-
-    async def _remove_ids_list(self, ids: list[int]) -> int:
+    def _remove_ids_locked(self, ids: list[int]) -> int:
         if not ids:
             return 0
-        async with self._lock:
-            self._index.remove_ids(np.asarray(ids, dtype=np.int64))
-            await asyncio.to_thread(self._delete_rows, ids)
-            await asyncio.to_thread(faiss.write_index, self._index, str(self._index_path))
+        self._index.remove_ids(np.asarray(ids, dtype=np.int64))
+        self._delete_rows(ids)
+        self._write_index_atomic()
         return len(ids)
 
-    async def _evict_oldest(self) -> None:
-        row = await asyncio.to_thread(
-            lambda: self._db.execute(
-                "SELECT faiss_id FROM cache_entries ORDER BY created_at ASC LIMIT 1"
-            ).fetchone()
-        )
+    def _evict_oldest_locked(self) -> None:
+        row = self._db.execute(
+            "SELECT faiss_id FROM cache_entries ORDER BY created_at ASC LIMIT 1"
+        ).fetchone()
         if row:
-            await self._remove(row[0])
+            self._remove_ids_locked([int(row[0])])
 
     def _search(self, vector: np.ndarray):
         k = min(TOP_K, self._index.ntotal)

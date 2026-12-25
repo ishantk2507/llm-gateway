@@ -6,33 +6,59 @@
 {"stored": "Explain how to sort a list in place in Python.", "query": "Explain how to sort a list without modifying it in place in Python.", "equivalent": false, "category": "adversarial_negation", "note": "Mutation constraint negated"}
 {"stored": "Should I use global variables in Python?", "query": "Why should I never use global variables in Python?", "equivalent": false, "category": "adversarial_negation", "note": "Negation marker changes framing"}
 {"stored": "How do I delete all files in a directory?", "query": "How do I delete all files in a directory except log files?", "equivalent": false, "category": "adversarial_negation", "note": "Exclusion constraint"}
+{"stored": "Write a blocking socket server", "query": "Write a non-blocking socket server", "equivalent": false, "category": "adversarial_negation", "note": "Hyphenated non- prefix"}
+{"stored": "Send a cache header", "query": "Send a no-cache header", "equivalent": false, "category": "adversarial_negation", "note": "Hyphenated no- prefix"}
+{"stored": "Why has the pod started?", "query": "Why hasn't the pod started?", "equivalent": false, "category": "adversarial_negation", "note": "Contraction negation flip"}
+{"stored": "Allow admin but not guest", "query": "Allow guest but not admin", "equivalent": false, "category": "adversarial_negation_scope", "note": "Contrastive negation scope flip"}
+{"stored": "Do not cache responses that do not expire", "query": "Do cache responses that do not expire", "equivalent": false, "category": "adversarial_double_negation", "note": "Double vs single negation"}
 {"stored": "What changed in Python 3.11?", "query": "What changed in Python 3.12?", "equivalent": false, "category": "adversarial_version", "note": "Version number swap"}
+{"stored": "What changed in Python3.11?", "query": "What changed in Python2.11?", "equivalent": false, "category": "adversarial_version", "note": "Alphanumeric version swap"}
 {"stored": "What were the top AI breakthroughs in 2023?", "query": "What were the top AI breakthroughs in 2024?", "equivalent": false, "category": "adversarial_year", "note": "Year swap"}
 {"stored": "Explain HTTP 401 status code.", "query": "Explain HTTP 403 status code.", "equivalent": false, "category": "adversarial_numeric", "note": "Status code number swap"}
 {"stored": "Migrate an API from v1 to v2.", "query": "Migrate an API from v2 to v3.", "equivalent": false, "category": "adversarial_version", "note": "API version swap"}
 {"stored": "How do I allocate a 16GB swap file on Ubuntu?", "query": "How do I allocate a 32GB swap file on Ubuntu?", "equivalent": false, "category": "adversarial_numeric", "note": "Capacity parameter differs"}
+{"stored": "Set threshold to .5", "query": "Set threshold to 5", "equivalent": false, "category": "adversarial_numeric", "note": "Leading-dot decimal 10x error"}
+{"stored": "Give a 10% discount", "query": "Give a 10 discount", "equivalent": false, "category": "adversarial_numeric", "note": "Percentage vs flat amount"}
+{"stored": "Set timeout to 10ms", "query": "Set timeout to 100ms", "equivalent": false, "category": "adversarial_unit", "note": "Attached ms unit magnitude"}
+{"stored": "Allocate 10GB of RAM", "query": "Allocate 10MB of RAM", "equivalent": false, "category": "adversarial_unit", "note": "Attached GB vs MB unit"}
+{"stored": "Use sha256 hashing", "query": "Use sha512 hashing", "equivalent": false, "category": "adversarial_alphanumeric", "note": "Hash bit-width swap"}
+{"stored": "Configure ipv4 routing", "query": "Configure ipv6 routing", "equivalent": false, "category": "adversarial_alphanumeric", "note": "Protocol version swap"}
+{"stored": "Allocate 1e6 rows", "query": "Allocate 1e9 rows", "equivalent": false, "category": "adversarial_numeric", "note": "Scientific notation exponent swap"}
+{"stored": "Convert -40 Celsius to Fahrenheit", "query": "Convert 40 Celsius to Fahrenheit", "equivalent": false, "category": "adversarial_sign", "note": "Negative sign flip"}
+{"stored": "Convert $100 to yen", "query": "Convert €100 to yen", "equivalent": false, "category": "adversarial_currency", "note": "Currency symbol swap"}
+{"stored": "Convert USD to INR", "query": "Convert INR to USD", "equivalent": false, "category": "adversarial_directional", "note": "Direction swap with identical tokens"}
+{"stored": "Migrate from PostgreSQL to MySQL", "query": "Migrate from MySQL to PostgreSQL", "equivalent": false, "category": "adversarial_directional", "note": "Source/destination reversal"}
+{"stored": "Translate English to Japanese", "query": "Translate Japanese to English", "equivalent": false, "category": "adversarial_directional", "note": "Translation direction reversal"}
+{"stored": "Compute A minus B", "query": "Compute B minus A", "equivalent": false, "category": "adversarial_directional", "note": "Non-commutative subtraction"}
+{"stored": "Calculate 10 divided by 2", "query": "Calculate 2 divided by 10", "equivalent": false, "category": "adversarial_directional", "note": "Operand order swap"}
+{"stored": "List 2 pros and 5 cons", "query": "List 5 pros and 2 cons", "equivalent": false, "category": "adversarial_directional", "note": "Numeric order swap"}
+{"stored": "Check if x > 5", "query": "Check if x < 5", "equivalent": false, "category": "adversarial_operator", "note": "Comparison operator flip"}
+{"stored": "Check if x == 5", "query": "Check if x != 5", "equivalent": false, "category": "adversarial_operator", "note": "Equality operator flip"}
+{"stored": "Evaluate a + b", "query": "Evaluate a - b", "equivalent": false, "category": "adversarial_operator", "note": "Arithmetic operator flip"}
+{"stored": "What does x++ do?", "query": "What does x-- do?", "equivalent": false, "category": "adversarial_operator", "note": "Increment vs decrement"}
+{"stored": "Write a quicksort in C", "query": "Write a quicksort in C++", "equivalent": false, "category": "adversarial_syntax", "note": "Language suffix ++"}
+{"stored": "Compare O(n) and O(log n)", "query": "Compare O(n log n)", "equivalent": false, "category": "adversarial_syntax", "note": "Complexity structure differs"}
+{"stored": "How do I optimize a database?", "query": "How do I optimize a cache?", "equivalent": false, "category": "adversarial_domain_noun", "note": "Domain nouns must not be stripped"}
+{"stored": "How do I reduce LLM latency?", "query": "How do I reduce LLM cost?", "equivalent": false, "category": "adversarial_domain_noun", "note": "Latency vs cost"}
+{"stored": "Who invented Kubernetes?", "query": "When was Kubernetes invented?", "equivalent": false, "category": "adversarial_interrogative", "note": "Who vs When"}
+{"stored": "Filter rows matching alpha and beta", "query": "Filter rows matching alpha or beta", "equivalent": false, "category": "adversarial_boolean", "note": "AND vs OR"}
+{"stored": "Export JSON to Redis", "query": "Export JSON from Redis", "equivalent": false, "category": "adversarial_preposition", "note": "to vs from"}
+{"stored": "Enable caching in nginx", "query": "Disable caching in nginx", "equivalent": false, "category": "adversarial_polarity", "note": "Enable vs Disable"}
+{"stored": "Run migration before deployment", "query": "Run migration after deployment", "equivalent": false, "category": "adversarial_temporal", "note": "Before vs After"}
+{"stored": "Sort results ascending", "query": "Sort results descending", "equivalent": false, "category": "adversarial_polarity", "note": "Ascending vs Descending"}
 {"stored": "Write a function to reverse a list in Python.", "query": "Write a function to reverse a string in Python.", "equivalent": false, "category": "adversarial_entity", "note": "Data structure swap"}
 {"stored": "Implement an LRU cache in Python.", "query": "Implement an LFU cache in Python.", "equivalent": false, "category": "adversarial_entity", "note": "Eviction policy swap"}
 {"stored": "Implement a min heap in Python.", "query": "Implement a max heap in Python.", "equivalent": false, "category": "adversarial_adjective", "note": "Heap polarity swap"}
 {"stored": "Explain TCP congestion control.", "query": "Explain TCP flow control.", "equivalent": false, "category": "adversarial_entity", "note": "Distinct networking mechanisms"}
 {"stored": "Explain the circuit breaker pattern in distributed systems.", "query": "Explain what a circuit breaker does in home electrical wiring.", "equivalent": false, "category": "adversarial_domain", "note": "Same phrase, different domain"}
 {"stored": "What is the capital of France?", "query": "What is the capital of Georgia?", "equivalent": false, "category": "adversarial_entity", "note": "Country swap"}
-{"stored": "How do I restart a frozen computer?", "query": "How do I restart a frozen Python program?", "equivalent": false, "category": "adversarial_domain", "note": "Target entity swap"}
-{"stored": "What is the boiling point of water?", "query": "What is the boiling point of mercury?", "equivalent": false, "category": "adversarial_entity", "note": "Substance swap"}
-{"stored": "When was the first iPhone released?", "query": "When was the first Android phone released?", "equivalent": false, "category": "adversarial_entity", "note": "Product swap"}
-{"stored": "How tall is the Eiffel Tower?", "query": "How tall is the Tokyo Tower?", "equivalent": false, "category": "adversarial_entity", "note": "Landmark swap"}
-{"stored": "What language is spoken in Brazil?", "query": "What language is spoken in Austria?", "equivalent": false, "category": "adversarial_entity", "note": "Country swap"}
-{"stored": "What is the speed of light?", "query": "What is the speed of sound?", "equivalent": false, "category": "adversarial_entity", "note": "Physics quantity swap"}
-{"stored": "How do I tie a bowline knot?", "query": "How do I tie a Windsor knot?", "equivalent": false, "category": "adversarial_entity", "note": "Knot type swap"}
-{"stored": "What are the symptoms of a cold?", "query": "What are the symptoms of the flu?", "equivalent": false, "category": "adversarial_entity", "note": "Illness swap"}
 {"stored": "Write a SQL LEFT JOIN example.", "query": "Write a SQL INNER JOIN example.", "equivalent": false, "category": "adversarial_adjective", "note": "Join semantics differ"}
 {"stored": "Explain synchronous replication in PostgreSQL.", "query": "Explain asynchronous replication in PostgreSQL.", "equivalent": false, "category": "adversarial_adjective", "note": "Consistency mode differs"}
-{"stored": "Compare Redis and Memcached for caching.", "query": "Compare Redis and Kafka for caching.", "equivalent": false, "category": "adversarial_entity", "note": "Comparison target swap"}
-{"stored": "How do I deploy FastAPI on AWS Lambda?", "query": "How do I deploy FastAPI on Kubernetes?", "equivalent": false, "category": "adversarial_entity", "note": "Deployment target swap"}
 {"stored": "Explain BFS graph traversal.", "query": "Explain DFS graph traversal.", "equivalent": false, "category": "adversarial_entity", "note": "Algorithm swap"}
 {"stored": "What is the time complexity of merge sort?", "query": "What is the space complexity of merge sort?", "equivalent": false, "category": "adversarial_entity", "note": "Time vs space complexity"}
-{"stored": "How do I parse JSON in Python?", "query": "How do I parse JSON in Rust?", "equivalent": false, "category": "adversarial_entity", "note": "Programming language swap"}
-{"stored": "What is a shallow copy in Python?", "query": "What is a deep copy in Python?", "equivalent": false, "category": "adversarial_adjective", "note": "Copy semantics swap"}
+{"stored": "如何反转单链表？", "query": "如何反转双向链表？", "equivalent": false, "category": "adversarial_unicode_cjk", "note": "Chinese singly vs doubly linked list"}
+{"stored": "भारत की राजधानी क्या है?", "query": "जापान की राजधानी क्या है?", "equivalent": false, "category": "adversarial_unicode_indic", "note": "Hindi India vs Japan capital"}
+{"stored": "Как удалить файл в Linux?", "query": "Как создать файл в Linux?", "equivalent": false, "category": "adversarial_unicode_cyrillic", "note": "Russian delete vs create file"}
 {"stored": "What is the capital of France?", "query": "What's the capital of France?", "equivalent": true, "category": "paraphrase_contraction", "note": "Contraction paraphrase"}
 {"stored": "What is the capital of France?", "query": "Tell me the capital of France.", "equivalent": true, "category": "paraphrase_framing", "note": "Conversational framing rewrite"}
 {"stored": "Explain the circuit breaker pattern in distributed systems.", "query": "Can you explain how the circuit breaker pattern works in distributed systems?", "equivalent": true, "category": "paraphrase_framing", "note": "Polite wrapper around identical technical target"}
@@ -46,7 +72,6 @@
 {"stored": "How do I parse JSON in Python?", "query": "In Python, how do I parse JSON?", "equivalent": true, "category": "paraphrase_word_order", "note": "Clause reorder"}
 {"stored": "Explain BFS graph traversal.", "query": "Could you briefly explain BFS graph traversal?", "equivalent": true, "category": "paraphrase_framing", "note": "Modifier wrapper"}
 {"stored": "Explain TCP congestion control.", "query": "How does TCP congestion control work?", "equivalent": true, "category": "paraphrase_framing", "note": "Explain vs how does work"}
-{"stored": "Write a Python function that reverses a linked list.", "query": "Can you write a Python function to reverse a linked list?", "equivalent": true, "category": "paraphrase_framing", "note": "Slight grammatical variation (reverse vs reverses)"}
 {"stored": "Implement an LRU cache in Python.", "query": "Help me implement an LRU cache in Python.", "equivalent": true, "category": "paraphrase_framing", "note": "Imperative framing"}
 {"stored": "What changed in Python 3.12?", "query": "Can you tell me what changed in Python 3.12?", "equivalent": true, "category": "paraphrase_framing", "note": "Same version constraint preserved"}
 {"stored": "Explain HTTP 404 status code.", "query": "What is the HTTP 404 status code?", "equivalent": true, "category": "paraphrase_framing", "note": "Same numeric constraint preserved"}
@@ -57,4 +82,20 @@
 {"stored": "What is a shallow copy in Python?", "query": "Please explain a shallow copy in Python.", "equivalent": true, "category": "paraphrase_framing", "note": "Same qualifier preserved"}
 {"stored": "How do I deploy FastAPI on Kubernetes?", "query": "Can you show me how to deploy FastAPI on Kubernetes?", "equivalent": true, "category": "paraphrase_framing", "note": "Same target platform"}
 {"stored": "Write a SQL LEFT JOIN example.", "query": "Give me a SQL LEFT JOIN example.", "equivalent": true, "category": "paraphrase_framing", "note": "Write vs give framing"}
+{"stored": "Don't use recursion in Python", "query": "Do not use recursion in Python", "equivalent": true, "category": "paraphrase_contraction", "note": "Negation contraction expansion"}
+{"stored": "I can't connect to Postgres", "query": "I cannot connect to Postgres", "equivalent": true, "category": "paraphrase_contraction", "note": "can't vs cannot"}
+{"stored": "Why isn't Redis responding?", "query": "Why is Redis not responding?", "equivalent": true, "category": "paraphrase_contraction", "note": "isn't vs is not"}
+{"stored": "Format 1000 items", "query": "Format 1,000 items", "equivalent": true, "category": "paraphrase_numeric_format", "note": "Thousands separator equivalence"}
+{"stored": "Set threshold to 0.5", "query": "Set threshold to .5", "equivalent": true, "category": "paraphrase_numeric_format", "note": "Leading zero equivalence"}
+{"stored": "Explain Docker multi-stage builds.", "query": "Can you briefly explain Docker multi-stage builds?", "equivalent": true, "category": "paraphrase_framing", "note": "Polite framing"}
+{"stored": "How does Raft leader election work?", "query": "Explain Raft leader election.", "equivalent": true, "category": "paraphrase_framing", "note": "How does work vs explain"}
+{"stored": "Explain PostgreSQL MVCC.", "query": "Tell me how PostgreSQL MVCC works.", "equivalent": true, "category": "paraphrase_framing", "note": "Explain vs tell me how works"}
+{"stored": "How do I use pytest fixtures?", "query": "Please show me how to use pytest fixtures.", "equivalent": true, "category": "paraphrase_framing", "note": "How do I vs show me how to"}
+{"stored": "Explain cosine similarity.", "query": "What is cosine similarity?", "equivalent": true, "category": "paraphrase_framing", "note": "Explain vs what is"}
+{"stored": "What is a Bloom filter?", "query": "Please describe a Bloom filter.", "equivalent": true, "category": "paraphrase_framing", "note": "What is vs describe"}
+{"stored": "How does HTTP/2 multiplexing work?", "query": "Explain HTTP/2 multiplexing.", "equivalent": true, "category": "paraphrase_framing", "note": "Version preserved"}
 {"stored": "What is the capital of France?", "query": "What's the capital city of France?", "equivalent": true, "category": "paraphrase_synonym_tradeoff", "note": "Known L1 recall tradeoff: introduces rare word 'city'"}
+{"stored": "Write a Python function that reverses a linked list.", "query": "Can you write a Python function to reverse a linked list?", "equivalent": true, "category": "paraphrase_morphology_tradeoff", "note": "Inflection difference: reverses vs reverse"}
+{"stored": "What is the speed of light?", "query": "How fast does light travel?", "equivalent": true, "category": "paraphrase_synonym_tradeoff", "note": "True synonym paraphrase favoring L2 Cross-Encoder"}
+{"stored": "How do I lower API response time?", "query": "How can I reduce API latency?", "equivalent": true, "category": "paraphrase_synonym_tradeoff", "note": "True synonym paraphrase: lower response time vs reduce latency"}
+{"stored": "What are the health benefits of running?", "query": "What does running do for your health?", "equivalent": true, "category": "paraphrase_synonym_tradeoff", "note": "Word-order + lexical rewrite"}

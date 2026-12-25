@@ -42,7 +42,11 @@ class CacheService:
             return CacheResult(hit=False)
         normalized = policy.normalized_prompt(request)
         family = policy.model_family(request.model)
-        key_hash = policy.prompt_hash(normalized, family, policy.temperature_bucket(request))
+        scope = policy.cache_scope(request)
+        scoped_family = f"{family}:{scope}" if scope else family
+        key_hash = policy.prompt_hash(
+            normalized, family, policy.temperature_bucket(request), scope=scope
+        )
 
         exact_response = await self._exact.lookup(exact_key(key_hash))
         if exact_response is not None:
@@ -50,7 +54,7 @@ class CacheService:
 
         if self._semantic is None or not self._settings.semantic_enabled:
             return CacheResult(hit=False)
-        result = await self._semantic.lookup(normalized, family)
+        result = await self._semantic.lookup(normalized, scoped_family)
         if result.status == "hit":
             return CacheResult(
                 hit=True, layer="semantic", similarity=result.similarity, response=result.response
@@ -70,10 +74,14 @@ class CacheService:
             return
         normalized = policy.normalized_prompt(request)
         family = policy.model_family(request.model)
-        key_hash = policy.prompt_hash(normalized, family, policy.temperature_bucket(request))
+        scope = policy.cache_scope(request)
+        scoped_family = f"{family}:{scope}" if scope else family
+        key_hash = policy.prompt_hash(
+            normalized, family, policy.temperature_bucket(request), scope=scope
+        )
         await self._exact.store(exact_key(key_hash), response)
         if self._semantic is not None and self._settings.semantic_enabled:
-            await self._semantic.store(normalized, family, key_hash, response)
+            await self._semantic.store(normalized, scoped_family, key_hash, response)
 
     async def invalidate(
         self,

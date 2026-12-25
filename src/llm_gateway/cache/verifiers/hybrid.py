@@ -1,10 +1,9 @@
 """Two-stage Hybrid Verifier (L1 deterministic constraints -> L2 neural verifier).
 
-Runs ~1ms deterministic negation and numeric/version checks FIRST so hard
-constraint flips (e.g., "Python 3.11" vs "Python 3.12", "mint julep" vs
-"without mint") are rejected immediately without paying neural inference cost.
-Pairs that pass hard constraints are then evaluated jointly by the configured
-L2 backend (PyTorch Cross-Encoder or ONNX Runtime Cross-Encoder).
+Runs ~0.05ms deterministic negation, polarity, numeric/unit/version, operator,
+and directional checks FIRST so hard constraint flips fail fast without paying
+neural inference cost. Pairs passing hard constraints are then evaluated jointly
+by the configured L2 backend (PyTorch Cross-Encoder or ONNX Runtime).
 """
 
 from __future__ import annotations
@@ -30,10 +29,18 @@ class HybridVerifier:
         *,
         similarity: float | None = None,
     ) -> VerificationResult:
-        if not stored_prompt or not query_prompt:
+        if not query_prompt or not query_prompt.strip():
+            return VerificationResult(
+                allowed=False, reason="guard_block: empty_query", backend=self.name
+            )
+        if stored_prompt == "":
             return VerificationResult(allowed=True, backend=self.name)
+        if not stored_prompt.strip():
+            return VerificationResult(
+                allowed=False, reason="guard_block: empty_stored_prompt", backend=self.name
+            )
 
-        # Stage 1: ~1ms hard constraint gate (negations, years, versions, numbers)
+        # Stage 1: fast hard constraint gate
         l1_result = await self._l1.verify(stored_prompt, query_prompt, similarity=similarity)
         if not l1_result.allowed:
             return VerificationResult(

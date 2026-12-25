@@ -37,6 +37,28 @@ def normalized_prompt(request: ChatCompletionRequest) -> str:
     return _WHITESPACE.sub(" ", content).strip()
 
 
+def normalized_system_prompt(request: ChatCompletionRequest) -> str:
+    """Concatenate and collapse whitespace across all system messages (if any)."""
+    parts = [
+        _WHITESPACE.sub(" ", m.content).strip()
+        for m in request.messages
+        if m.role == "system" and m.content.strip()
+    ]
+    return "\n".join(parts)
+
+
+def cache_scope(request: ChatCompletionRequest) -> str:
+    """Additional isolation key (system prompt + max_tokens + stop) preventing
+    cross-persona or parameter-mismatched cache hits."""
+    sys_msg = normalized_system_prompt(request)
+    max_tok = getattr(request, "max_tokens", None)
+    stop = getattr(request, "stop", None)
+    if not sys_msg and max_tok is None and stop is None:
+        return ""
+    raw = f"sys={sys_msg}|max_tokens={max_tok}|stop={stop!r}"
+    return hashlib.sha256(raw.encode()).hexdigest()[:16]
+
+
 def model_family(model: str) -> str:
     """Which family a request belongs to — derivable BEFORE routing, because
     the cache is consulted before the router is."""
@@ -44,7 +66,7 @@ def model_family(model: str) -> str:
         return "mock"
     if model in VIRTUAL_MODELS:
         return "routed"
-    if model.startswith("gpt-oss"):
+    if model.startswith("gpt-oss") or model.startswith("openai/gpt-oss"):
         return "groq"
     if model.startswith(("gpt-", "o1", "o3", "chatgpt")):
         return "openai"
@@ -61,5 +83,6 @@ def temperature_bucket(request: ChatCompletionRequest) -> str:
     return "low"
 
 
-def prompt_hash(normalized: str, family: str, bucket: str) -> str:
-    return hashlib.sha256(f"{family}|{bucket}|{normalized}".encode()).hexdigest()
+def prompt_hash(normalized: str, family: str, bucket: str, scope: str = "") -> str:
+    key = f"{family}|{bucket}|{scope}|{normalized}" if scope else f"{family}|{bucket}|{normalized}"
+    return hashlib.sha256(key.encode()).hexdigest()

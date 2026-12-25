@@ -1,12 +1,11 @@
-"""L2 ONNX Runtime Cross-Encoder verifier (CPU-optimized).
+"""L2 ONNX Runtime Cross-Encoder verifier (CPU-optimized & cross-device safe).
 
 Runs the same pairwise Cross-Encoder architecture compiled to an ``.onnx``
 graph (for example ``GPTCache/albert-duplicate-onnx`` or a locally exported
-INT8 MiniLM cross-encoder). Much lighter and ~2-4x faster on CPU than PyTorch.
+INT8 MiniLM cross-encoder). Lighter and faster on CPU than PyTorch.
 
-Requires optional runtime packages (``onnxruntime`` + ``transformers`` or
-``tokenizers``) only when this backend is actually instantiated without an
-injected test ``scorer``.
+Install optional ONNX extras on any machine with:
+    uv sync --extra onnx
 """
 
 from __future__ import annotations
@@ -19,7 +18,6 @@ from pathlib import Path
 
 from llm_gateway.cache.verifiers.base import VerificationResult
 
-
 # HF repos that ship only `.onnx` weights without tokenizer files.
 _DEFAULT_TOKENIZERS: dict[str, str] = {
     "GPTCache/albert-duplicate-onnx": "albert-base-v2",
@@ -27,25 +25,48 @@ _DEFAULT_TOKENIZERS: dict[str, str] = {
 
 
 def _safe_sigmoid(val: float) -> float:
-    clamped = max(-500.0, min(500.0, float(val)))
-    return 1.0 / (1.0 + math.exp(-clamped))
+    fval = float(val)
+    if not math.isfinite(fval):
+        raise ValueError(f"non-finite onnx logit: {val!r}")
+    if fval <= -500.0:
+        return 0.0
+    if fval >= 500.0:
+        return 1.0
+    return 1.0 / (1.0 + math.exp(-fval))
+
+
+def _clamp_probability(raw: float) -> float:
+    val = float(raw)
+    if not math.isfinite(val):
+        raise ValueError(f"non-finite onnx score: {raw!r}")
+    if val <= 0.0:
+        return 0.0
+    if val >= 1.0:
+        return 1.0
+    return val
 
 
 def _softmax_positive(logits: list[float]) -> float:
-    if len(logits) == 1:
-        val = float(logits[0])
+    vals = [float(x) for x in logits]
+    if any(not math.isfinite(v) for v in vals):
+        raise ValueError(f"non-finite onnx logits: {logits!r}")
+    if len(vals) == 1:
+        val = vals[0]
         return val if 0.0 <= val <= 1.0 else _safe_sigmoid(val)
     # Some exported ONNX graphs (e.g. GPTCache/albert-duplicate-onnx) already
     # include a final Softmax node and output [p_neg, p_pos] summing to 1.0.
     if (
-        len(logits) == 2
-        and all(0.0 <= x <= 1.0 for x in logits)
-        and abs((logits[0] + logits[1]) - 1.0) < 1e-3
+        len(vals) == 2
+        and all(0.0 <= x <= 1.0 for x in vals)
+        and abs((vals[0] + vals[1]) - 1.0) < 1e-3
     ):
-        return float(logits[1])
-    m = max(logits)
-    exps = [math.exp(max(-500.0, x - m)) for x in logits]
-    return exps[1] / sum(exps)
+        return vals[1]
+    m = max(vals)
+    exps = [math.exp(max(-500.0, x - m)) for x in vals]
+    total = sum(exps)
+    if total == 0.0:
+        return 0.0
+    return exps[1] / total
 
 
 class OnnxCrossEncoderVerifier:
@@ -80,8 +101,14 @@ class OnnxCrossEncoderVerifier:
         if self._session is not None and self._tokenizer is not None:
             return self._session, self._tokenizer
 
-        import onnxruntime as ort
-        from transformers import AutoTokenizer
+        try:
+            import onnxruntime as ort
+            from transformers import AutoTokenizer
+        except ImportError as exc:
+            raise RuntimeError(
+                "OnnxCrossEncoderVerifier requires optional ONNX extras — "
+                "install them with `uv sync --extra onnx`"
+            ) from exc
 
         local_path = Path(self._model_id_or_path)
         if local_path.is_file():
@@ -103,18 +130,17 @@ class OnnxCrossEncoderVerifier:
         tokenizer_source = self._tokenizer_id or default_tokenizer
         sess_opts = ort.SessionOptions()
         sess_opts.intra_op_num_threads = self._threads
+        available = ort.get_available_providers()
+        providers = ["CPUExecutionProvider"] if "CPUExecutionProvider" in available else available
         self._session = ort.InferenceSession(
-            onnx_path, sess_options=sess_opts, providers=["CPUExecutionProvider"]
+            onnx_path, sess_options=sess_opts, providers=providers
         )
         self._tokenizer = AutoTokenizer.from_pretrained(tokenizer_source)
         return self._session, self._tokenizer
 
     def _score_sync(self, stored_prompt: str, query_prompt: str) -> float:
         if self._scorer is not None:
-            raw = float(self._scorer(stored_prompt, query_prompt))
-            if not math.isfinite(raw):
-                return 0.0
-            return raw if 0.0 <= raw <= 1.0 else _safe_sigmoid(raw)
+            return _clamp_probability(float(self._scorer(stored_prompt, query_prompt)))
 
         import numpy as np
 
@@ -145,13 +171,30 @@ class OnnxCrossEncoderVerifier:
         *,
         similarity: float | None = None,
     ) -> VerificationResult:
-        if not stored_prompt or not query_prompt:
+        if not query_prompt or not query_prompt.strip():
+            return VerificationResult(
+                allowed=False, reason="onnx_reject(empty_query)", backend=self.name
+            )
+        if stored_prompt == "":
             return VerificationResult(allowed=True, backend=self.name)
+        if not stored_prompt.strip():
+            return VerificationResult(
+                allowed=False, reason="onnx_reject(empty_stored_prompt)", backend=self.name
+            )
 
         loop = asyncio.get_running_loop()
-        prob = await loop.run_in_executor(
-            self._executor, self._score_sync, stored_prompt, query_prompt
-        )
+        try:
+            prob = await loop.run_in_executor(
+                self._executor, self._score_sync, stored_prompt, query_prompt
+            )
+        except ValueError as exc:
+            return VerificationResult(
+                allowed=False,
+                score=None,
+                reason=f"onnx_reject({exc})",
+                backend=self.name,
+            )
+
         if prob >= self._threshold:
             return VerificationResult(allowed=True, score=round(prob, 4), backend=self.name)
         return VerificationResult(

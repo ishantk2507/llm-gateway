@@ -1,59 +1,67 @@
 {
-  "generated_at": "2026-12-25T11:45:12.955923+00:00",
+  "generated_at": "2026-12-25T12:55:26.574222+00:00",
   "mode": "verifier_only",
-  "pair_count": 60,
+  "pair_count": 101,
   "metrics": [
     {
       "strategy": "cosine_only_candidate_pass",
       "threshold": null,
-      "tp": 25,
-      "fp": 35,
+      "tp": 40,
+      "fp": 61,
       "tn": 0,
       "fn": 0,
-      "precision": 0.4167,
+      "precision": 0.396,
       "recall": 1.0,
-      "f1": 0.5882,
+      "f1": 0.5674,
+      "f05": 0.4505,
+      "macro_f1": 0.2837,
       "fpr": 1.0,
       "avg_verify_ms": 0.0
     },
     {
       "strategy": "l1:constraints_only",
       "threshold": null,
-      "tp": 25,
-      "fp": 26,
-      "tn": 9,
+      "tp": 40,
+      "fp": 17,
+      "tn": 44,
       "fn": 0,
-      "precision": 0.4902,
+      "precision": 0.7018,
       "recall": 1.0,
-      "f1": 0.6579,
-      "fpr": 0.7429,
-      "avg_verify_ms": 0.018
+      "f1": 0.8247,
+      "f05": 0.7463,
+      "macro_f1": 0.8314,
+      "fpr": 0.2787,
+      "avg_verify_ms": 0.153
     },
     {
       "strategy": "l1:rare_word_and_constraints",
       "threshold": null,
-      "tp": 23,
+      "tp": 35,
       "fp": 0,
-      "tn": 35,
-      "fn": 2,
+      "tn": 61,
+      "fn": 5,
       "precision": 1.0,
-      "recall": 0.92,
-      "f1": 0.9583,
+      "recall": 0.875,
+      "f1": 0.9333,
+      "f05": 0.9722,
+      "macro_f1": 0.947,
       "fpr": 0.0,
-      "avg_verify_ms": 0.024
+      "avg_verify_ms": 0.153
     },
     {
       "strategy": "l1:full_containment",
       "threshold": null,
-      "tp": 23,
+      "tp": 35,
       "fp": 0,
-      "tn": 35,
-      "fn": 2,
+      "tn": 61,
+      "fn": 5,
       "precision": 1.0,
-      "recall": 0.92,
-      "f1": 0.9583,
+      "recall": 0.875,
+      "f1": 0.9333,
+      "f05": 0.9722,
+      "macro_f1": 0.947,
       "fpr": 0.0,
-      "avg_verify_ms": 0.048
+      "avg_verify_ms": 0.156
     }
   ],
   "rare_word_and_constraints_blocks": [
@@ -122,11 +130,59 @@
       "score": null
     },
     {
+      "category": "adversarial_negation",
+      "equivalent": false,
+      "stored": "Write a blocking socket server",
+      "query": "Write a non-blocking socket server",
+      "reason": "guard_block: negation_mismatch(non)",
+      "score": null
+    },
+    {
+      "category": "adversarial_negation",
+      "equivalent": false,
+      "stored": "Send a cache header",
+      "query": "Send a no-cache header",
+      "reason": "guard_block: negation_mismatch(no)",
+      "score": null
+    },
+    {
+      "category": "adversarial_negation",
+      "equivalent": false,
+      "stored": "Why has the pod started?",
+      "query": "Why hasn't the pod started?",
+      "reason": "guard_block: negation_mismatch(not)",
+      "score": null
+    },
+    {
+      "category": "adversarial_negation_scope",
+      "equivalent": false,
+      "stored": "Allow admin but not guest",
+      "query": "Allow guest but not admin",
+      "reason": "guard_block: directional_mismatch([('but_not', 'admin', 'guest')]!=[('but_not', 'guest', 'admin')])",
+      "score": null
+    },
+    {
+      "category": "adversarial_double_negation",
+      "equivalent": false,
+      "stored": "Do not cache responses that do not expire",
+      "query": "Do cache responses that do not expire",
+      "reason": "guard_block: negation_mismatch(not)",
+      "score": null
+    },
+    {
       "category": "adversarial_version",
       "equivalent": false,
       "stored": "What changed in Python 3.11?",
       "query": "What changed in Python 3.12?",
-      "reason": "guard_block: numeric_mismatch(3.11,3.12)",
+      "reason": "guard_block: numeric_mismatch(['3.11']!=['3.12'])",
+      "score": null
+    },
+    {
+      "category": "adversarial_version",
+      "equivalent": false,
+      "stored": "What changed in Python3.11?",
+      "query": "What changed in Python2.11?",
+      "reason": "guard_block: numeric_mismatch(['python3.11']!=['python2.11'])",
       "score": null
     },
     {
@@ -134,7 +190,7 @@
       "equivalent": false,
       "stored": "What were the top AI breakthroughs in 2023?",
       "query": "What were the top AI breakthroughs in 2024?",
-      "reason": "guard_block: numeric_mismatch(2023,2024)",
+      "reason": "guard_block: numeric_mismatch(['2023']!=['2024'])",
       "score": null
     },
     {
@@ -142,7 +198,7 @@
       "equivalent": false,
       "stored": "Explain HTTP 401 status code.",
       "query": "Explain HTTP 403 status code.",
-      "reason": "guard_block: numeric_mismatch(401,403)",
+      "reason": "guard_block: numeric_mismatch(['401']!=['403'])",
       "score": null
     },
     {
@@ -150,7 +206,7 @@
       "equivalent": false,
       "stored": "Migrate an API from v1 to v2.",
       "query": "Migrate an API from v2 to v3.",
-      "reason": "guard_block: numeric_mismatch(v1,v3)",
+      "reason": "guard_block: numeric_mismatch(['v1']!=['v2'])",
       "score": null
     },
     {
@@ -158,7 +214,239 @@
       "equivalent": false,
       "stored": "How do I allocate a 16GB swap file on Ubuntu?",
       "query": "How do I allocate a 32GB swap file on Ubuntu?",
-      "reason": "guard_block: rare_word_mismatch(16gb,32gb)",
+      "reason": "guard_block: numeric_mismatch(['16gb']!=['32gb'])",
+      "score": null
+    },
+    {
+      "category": "adversarial_numeric",
+      "equivalent": false,
+      "stored": "Set threshold to .5",
+      "query": "Set threshold to 5",
+      "reason": "guard_block: numeric_mismatch(['0.5']!=['5'])",
+      "score": null
+    },
+    {
+      "category": "adversarial_numeric",
+      "equivalent": false,
+      "stored": "Give a 10% discount",
+      "query": "Give a 10 discount",
+      "reason": "guard_block: numeric_mismatch(['10%']!=['10'])",
+      "score": null
+    },
+    {
+      "category": "adversarial_unit",
+      "equivalent": false,
+      "stored": "Set timeout to 10ms",
+      "query": "Set timeout to 100ms",
+      "reason": "guard_block: numeric_mismatch(['10ms']!=['100ms'])",
+      "score": null
+    },
+    {
+      "category": "adversarial_unit",
+      "equivalent": false,
+      "stored": "Allocate 10GB of RAM",
+      "query": "Allocate 10MB of RAM",
+      "reason": "guard_block: numeric_mismatch(['10gb']!=['10mb'])",
+      "score": null
+    },
+    {
+      "category": "adversarial_alphanumeric",
+      "equivalent": false,
+      "stored": "Use sha256 hashing",
+      "query": "Use sha512 hashing",
+      "reason": "guard_block: numeric_mismatch(['sha256']!=['sha512'])",
+      "score": null
+    },
+    {
+      "category": "adversarial_alphanumeric",
+      "equivalent": false,
+      "stored": "Configure ipv4 routing",
+      "query": "Configure ipv6 routing",
+      "reason": "guard_block: numeric_mismatch(['ipv4']!=['ipv6'])",
+      "score": null
+    },
+    {
+      "category": "adversarial_numeric",
+      "equivalent": false,
+      "stored": "Allocate 1e6 rows",
+      "query": "Allocate 1e9 rows",
+      "reason": "guard_block: numeric_mismatch(['1e6']!=['1e9'])",
+      "score": null
+    },
+    {
+      "category": "adversarial_sign",
+      "equivalent": false,
+      "stored": "Convert -40 Celsius to Fahrenheit",
+      "query": "Convert 40 Celsius to Fahrenheit",
+      "reason": "guard_block: numeric_mismatch(['-40']!=['40'])",
+      "score": null
+    },
+    {
+      "category": "adversarial_currency",
+      "equivalent": false,
+      "stored": "Convert $100 to yen",
+      "query": "Convert \u20ac100 to yen",
+      "reason": "guard_block: operator_mismatch($,\u20ac)",
+      "score": null
+    },
+    {
+      "category": "adversarial_directional",
+      "equivalent": false,
+      "stored": "Convert USD to INR",
+      "query": "Convert INR to USD",
+      "reason": "guard_block: directional_mismatch([('to', 'usd', 'inr')]!=[('to', 'inr', 'usd')])",
+      "score": null
+    },
+    {
+      "category": "adversarial_directional",
+      "equivalent": false,
+      "stored": "Migrate from PostgreSQL to MySQL",
+      "query": "Migrate from MySQL to PostgreSQL",
+      "reason": "guard_block: directional_mismatch([('from_to', 'postgresql', 'mysql')]!=[('from_to', 'mysql', 'postgresql')])",
+      "score": null
+    },
+    {
+      "category": "adversarial_directional",
+      "equivalent": false,
+      "stored": "Translate English to Japanese",
+      "query": "Translate Japanese to English",
+      "reason": "guard_block: directional_mismatch([('to', 'english', 'japanese')]!=[('to', 'japanese', 'english')])",
+      "score": null
+    },
+    {
+      "category": "adversarial_directional",
+      "equivalent": false,
+      "stored": "Compute A minus B",
+      "query": "Compute B minus A",
+      "reason": "guard_block: directional_mismatch([('minus', 'a', 'b')]!=[('minus', 'b', 'a')])",
+      "score": null
+    },
+    {
+      "category": "adversarial_directional",
+      "equivalent": false,
+      "stored": "Calculate 10 divided by 2",
+      "query": "Calculate 2 divided by 10",
+      "reason": "guard_block: numeric_mismatch(['10', '2']!=['2', '10'])",
+      "score": null
+    },
+    {
+      "category": "adversarial_directional",
+      "equivalent": false,
+      "stored": "List 2 pros and 5 cons",
+      "query": "List 5 pros and 2 cons",
+      "reason": "guard_block: numeric_mismatch(['2', '5']!=['5', '2'])",
+      "score": null
+    },
+    {
+      "category": "adversarial_operator",
+      "equivalent": false,
+      "stored": "Check if x > 5",
+      "query": "Check if x < 5",
+      "reason": "guard_block: operator_mismatch(<,>)",
+      "score": null
+    },
+    {
+      "category": "adversarial_operator",
+      "equivalent": false,
+      "stored": "Check if x == 5",
+      "query": "Check if x != 5",
+      "reason": "guard_block: operator_mismatch(!=,==)",
+      "score": null
+    },
+    {
+      "category": "adversarial_operator",
+      "equivalent": false,
+      "stored": "Evaluate a + b",
+      "query": "Evaluate a - b",
+      "reason": "guard_block: operator_mismatch(+,-)",
+      "score": null
+    },
+    {
+      "category": "adversarial_operator",
+      "equivalent": false,
+      "stored": "What does x++ do?",
+      "query": "What does x-- do?",
+      "reason": "guard_block: operator_mismatch(++,--)",
+      "score": null
+    },
+    {
+      "category": "adversarial_syntax",
+      "equivalent": false,
+      "stored": "Write a quicksort in C",
+      "query": "Write a quicksort in C++",
+      "reason": "guard_block: operator_mismatch(++)",
+      "score": null
+    },
+    {
+      "category": "adversarial_syntax",
+      "equivalent": false,
+      "stored": "Compare O(n) and O(log n)",
+      "query": "Compare O(n log n)",
+      "reason": "guard_block: operator_mismatch(o(log n),o(n log n),o(n))",
+      "score": null
+    },
+    {
+      "category": "adversarial_domain_noun",
+      "equivalent": false,
+      "stored": "How do I optimize a database?",
+      "query": "How do I optimize a cache?",
+      "reason": "guard_block: rare_word_mismatch(cache,database)",
+      "score": null
+    },
+    {
+      "category": "adversarial_domain_noun",
+      "equivalent": false,
+      "stored": "How do I reduce LLM latency?",
+      "query": "How do I reduce LLM cost?",
+      "reason": "guard_block: rare_word_mismatch(cost,latency)",
+      "score": null
+    },
+    {
+      "category": "adversarial_interrogative",
+      "equivalent": false,
+      "stored": "Who invented Kubernetes?",
+      "query": "When was Kubernetes invented?",
+      "reason": "guard_block: rare_word_mismatch(when,who)",
+      "score": null
+    },
+    {
+      "category": "adversarial_boolean",
+      "equivalent": false,
+      "stored": "Filter rows matching alpha and beta",
+      "query": "Filter rows matching alpha or beta",
+      "reason": "guard_block: rare_word_mismatch(and,or)",
+      "score": null
+    },
+    {
+      "category": "adversarial_preposition",
+      "equivalent": false,
+      "stored": "Export JSON to Redis",
+      "query": "Export JSON from Redis",
+      "reason": "guard_block: directional_mismatch([('to', 'json', 'redis')]!=[])",
+      "score": null
+    },
+    {
+      "category": "adversarial_polarity",
+      "equivalent": false,
+      "stored": "Enable caching in nginx",
+      "query": "Disable caching in nginx",
+      "reason": "guard_block: polarity_mismatch(disable,enable)",
+      "score": null
+    },
+    {
+      "category": "adversarial_temporal",
+      "equivalent": false,
+      "stored": "Run migration before deployment",
+      "query": "Run migration after deployment",
+      "reason": "guard_block: polarity_mismatch(after,before)",
+      "score": null
+    },
+    {
+      "category": "adversarial_polarity",
+      "equivalent": false,
+      "stored": "Sort results ascending",
+      "query": "Sort results descending",
+      "reason": "guard_block: polarity_mismatch(ascending,descending)",
       "score": null
     },
     {
@@ -182,7 +470,7 @@
       "equivalent": false,
       "stored": "Implement a min heap in Python.",
       "query": "Implement a max heap in Python.",
-      "reason": "guard_block: rare_word_mismatch(max,min)",
+      "reason": "guard_block: polarity_mismatch(max,min)",
       "score": null
     },
     {
@@ -198,7 +486,7 @@
       "equivalent": false,
       "stored": "Explain the circuit breaker pattern in distributed systems.",
       "query": "Explain what a circuit breaker does in home electrical wiring.",
-      "reason": "guard_block: rare_word_mismatch(electrical,home,pattern,systems,wiring)",
+      "reason": "guard_block: rare_word_mismatch(distributed,electrical,home,pattern,systems,wiring)",
       "score": null
     },
     {
@@ -210,75 +498,11 @@
       "score": null
     },
     {
-      "category": "adversarial_domain",
-      "equivalent": false,
-      "stored": "How do I restart a frozen computer?",
-      "query": "How do I restart a frozen Python program?",
-      "reason": "guard_block: rare_word_mismatch(computer,program)",
-      "score": null
-    },
-    {
-      "category": "adversarial_entity",
-      "equivalent": false,
-      "stored": "What is the boiling point of water?",
-      "query": "What is the boiling point of mercury?",
-      "reason": "guard_block: rare_word_mismatch(mercury,water)",
-      "score": null
-    },
-    {
-      "category": "adversarial_entity",
-      "equivalent": false,
-      "stored": "When was the first iPhone released?",
-      "query": "When was the first Android phone released?",
-      "reason": "guard_block: rare_word_mismatch(android,iphone,phone)",
-      "score": null
-    },
-    {
-      "category": "adversarial_entity",
-      "equivalent": false,
-      "stored": "How tall is the Eiffel Tower?",
-      "query": "How tall is the Tokyo Tower?",
-      "reason": "guard_block: rare_word_mismatch(eiffel,tokyo)",
-      "score": null
-    },
-    {
-      "category": "adversarial_entity",
-      "equivalent": false,
-      "stored": "What language is spoken in Brazil?",
-      "query": "What language is spoken in Austria?",
-      "reason": "guard_block: rare_word_mismatch(austria,brazil)",
-      "score": null
-    },
-    {
-      "category": "adversarial_entity",
-      "equivalent": false,
-      "stored": "What is the speed of light?",
-      "query": "What is the speed of sound?",
-      "reason": "guard_block: rare_word_mismatch(light,sound)",
-      "score": null
-    },
-    {
-      "category": "adversarial_entity",
-      "equivalent": false,
-      "stored": "How do I tie a bowline knot?",
-      "query": "How do I tie a Windsor knot?",
-      "reason": "guard_block: rare_word_mismatch(bowline,windsor)",
-      "score": null
-    },
-    {
-      "category": "adversarial_entity",
-      "equivalent": false,
-      "stored": "What are the symptoms of a cold?",
-      "query": "What are the symptoms of the flu?",
-      "reason": "guard_block: rare_word_mismatch(cold,flu)",
-      "score": null
-    },
-    {
       "category": "adversarial_adjective",
       "equivalent": false,
       "stored": "Write a SQL LEFT JOIN example.",
       "query": "Write a SQL INNER JOIN example.",
-      "reason": "guard_block: rare_word_mismatch(inner,left)",
+      "reason": "guard_block: polarity_mismatch(inner,left)",
       "score": null
     },
     {
@@ -286,23 +510,7 @@
       "equivalent": false,
       "stored": "Explain synchronous replication in PostgreSQL.",
       "query": "Explain asynchronous replication in PostgreSQL.",
-      "reason": "guard_block: rare_word_mismatch(asynchronous,synchronous)",
-      "score": null
-    },
-    {
-      "category": "adversarial_entity",
-      "equivalent": false,
-      "stored": "Compare Redis and Memcached for caching.",
-      "query": "Compare Redis and Kafka for caching.",
-      "reason": "guard_block: rare_word_mismatch(kafka,memcached)",
-      "score": null
-    },
-    {
-      "category": "adversarial_entity",
-      "equivalent": false,
-      "stored": "How do I deploy FastAPI on AWS Lambda?",
-      "query": "How do I deploy FastAPI on Kubernetes?",
-      "reason": "guard_block: rare_word_mismatch(aws,kubernetes,lambda)",
+      "reason": "guard_block: polarity_mismatch(asynchronous,synchronous)",
       "score": null
     },
     {
@@ -322,23 +530,39 @@
       "score": null
     },
     {
-      "category": "adversarial_entity",
+      "category": "adversarial_unicode_cjk",
       "equivalent": false,
-      "stored": "How do I parse JSON in Python?",
-      "query": "How do I parse JSON in Rust?",
-      "reason": "guard_block: rare_word_mismatch(rust)",
+      "stored": "\u5982\u4f55\u53cd\u8f6c\u5355\u94fe\u8868\uff1f",
+      "query": "\u5982\u4f55\u53cd\u8f6c\u53cc\u5411\u94fe\u8868\uff1f",
+      "reason": "guard_block: rare_word_mismatch(\u5355,\u53cc,\u5411)",
       "score": null
     },
     {
-      "category": "adversarial_adjective",
+      "category": "adversarial_unicode_indic",
       "equivalent": false,
-      "stored": "What is a shallow copy in Python?",
-      "query": "What is a deep copy in Python?",
-      "reason": "guard_block: rare_word_mismatch(deep,shallow)",
+      "stored": "\u092d\u093e\u0930\u0924 \u0915\u0940 \u0930\u093e\u091c\u0927\u093e\u0928\u0940 \u0915\u094d\u092f\u093e \u0939\u0948?",
+      "query": "\u091c\u093e\u092a\u093e\u0928 \u0915\u0940 \u0930\u093e\u091c\u0927\u093e\u0928\u0940 \u0915\u094d\u092f\u093e \u0939\u0948?",
+      "reason": "guard_block: rare_word_mismatch(\u091c,\u092a,\u092d,\u0930\u0924)",
       "score": null
     },
     {
-      "category": "paraphrase_framing",
+      "category": "adversarial_unicode_cyrillic",
+      "equivalent": false,
+      "stored": "\u041a\u0430\u043a \u0443\u0434\u0430\u043b\u0438\u0442\u044c \u0444\u0430\u0439\u043b \u0432 Linux?",
+      "query": "\u041a\u0430\u043a \u0441\u043e\u0437\u0434\u0430\u0442\u044c \u0444\u0430\u0439\u043b \u0432 Linux?",
+      "reason": "guard_block: rare_word_mismatch(\u0441\u043e\u0437\u0434\u0430\u0442\u044c,\u0443\u0434\u0430\u043b\u0438\u0442\u044c)",
+      "score": null
+    },
+    {
+      "category": "paraphrase_synonym_tradeoff",
+      "equivalent": true,
+      "stored": "What is the capital of France?",
+      "query": "What's the capital city of France?",
+      "reason": "guard_block: rare_word_mismatch(city)",
+      "score": null
+    },
+    {
+      "category": "paraphrase_morphology_tradeoff",
       "equivalent": true,
       "stored": "Write a Python function that reverses a linked list.",
       "query": "Can you write a Python function to reverse a linked list?",
@@ -348,9 +572,25 @@
     {
       "category": "paraphrase_synonym_tradeoff",
       "equivalent": true,
-      "stored": "What is the capital of France?",
-      "query": "What's the capital city of France?",
-      "reason": "guard_block: rare_word_mismatch(city)",
+      "stored": "What is the speed of light?",
+      "query": "How fast does light travel?",
+      "reason": "guard_block: rare_word_mismatch(fast,speed,travel)",
+      "score": null
+    },
+    {
+      "category": "paraphrase_synonym_tradeoff",
+      "equivalent": true,
+      "stored": "How do I lower API response time?",
+      "query": "How can I reduce API latency?",
+      "reason": "guard_block: rare_word_mismatch(latency,lower,reduce,response,time)",
+      "score": null
+    },
+    {
+      "category": "paraphrase_synonym_tradeoff",
+      "equivalent": true,
+      "stored": "What are the health benefits of running?",
+      "query": "What does running do for your health?",
+      "reason": "guard_block: rare_word_mismatch(benefits)",
       "score": null
     }
   ]

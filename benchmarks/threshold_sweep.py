@@ -67,6 +67,8 @@ class Metrics:
     precision: float
     recall: float
     f1: float
+    f05: float
+    macro_f1: float
     fpr: float
     avg_verify_ms: float = 0.0
 
@@ -116,6 +118,21 @@ def compute_metrics(
     precision = tp / (tp + fp) if (tp + fp) else 1.0
     recall = tp / (tp + fn) if (tp + fn) else 0.0
     f1 = 2 * precision * recall / (precision + recall) if (precision + recall) else 0.0
+    # F0.5 weights precision 4x over recall (penalizing false-positive cache hits).
+    beta_sq = 0.25
+    f05 = (
+        (1 + beta_sq) * precision * recall / (beta_sq * precision + recall)
+        if (beta_sq * precision + recall)
+        else 0.0
+    )
+    neg_precision = tn / (tn + fn) if (tn + fn) else 1.0
+    neg_recall = tn / (tn + fp) if (tn + fp) else 0.0
+    neg_f1 = (
+        2 * neg_precision * neg_recall / (neg_precision + neg_recall)
+        if (neg_precision + neg_recall)
+        else 0.0
+    )
+    macro_f1 = (f1 + neg_f1) / 2.0
     fpr = fp / (fp + tn) if (fp + tn) else 0.0
     return Metrics(
         strategy=strategy,
@@ -127,6 +144,8 @@ def compute_metrics(
         precision=round(precision, 4),
         recall=round(recall, 4),
         f1=round(f1, 4),
+        f05=round(f05, 4),
+        macro_f1=round(macro_f1, 4),
         fpr=round(fpr, 4),
         avg_verify_ms=round(avg_verify_ms, 3),
     )
@@ -250,14 +269,15 @@ def render_markdown(results: list[Metrics], *, pair_count: int, mode_label: str)
         f"_Generated on {datetime.now(UTC).date()} ({mode_label}) across {pair_count} labeled pairs "
         f"from `evals/cache_golden_set.jsonl`._",
         "",
-        "| Strategy | Threshold | TP | FP | TN | FN | Precision | Recall | F1 | FPR | Avg Verify (ms) |",
-        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+        "| Strategy | Threshold | TP | FP | TN | FN | Precision | Recall | F0.5 | Macro F1 | FPR | Avg Verify (ms) |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for r in results:
         t_str = f"{r.threshold:.2f}" if r.threshold is not None else "n/a"
         lines.append(
             f"| `{r.strategy}` | {t_str} | {r.tp} | {r.fp} | {r.tn} | {r.fn} "
-            f"| {r.precision:.2%} | {r.recall:.2%} | {r.f1:.2%} | {r.fpr:.2%} | {r.avg_verify_ms:.3f} |"
+            f"| {r.precision:.2%} | {r.recall:.2%} | {r.f05:.2%} | {r.macro_f1:.2%} "
+            f"| {r.fpr:.2%} | {r.avg_verify_ms:.3f} |"
         )
     lines.append("")
     return "\n".join(lines)
