@@ -20,12 +20,23 @@ from pathlib import Path
 from llm_gateway.cache.verifiers.base import VerificationResult
 
 
+# HF repos that ship only `.onnx` weights without tokenizer files.
+_DEFAULT_TOKENIZERS: dict[str, str] = {
+    "GPTCache/albert-duplicate-onnx": "albert-base-v2",
+}
+
+
+def _safe_sigmoid(val: float) -> float:
+    clamped = max(-500.0, min(500.0, float(val)))
+    return 1.0 / (1.0 + math.exp(-clamped))
+
+
 def _softmax_positive(logits: list[float]) -> float:
     if len(logits) == 1:
         val = float(logits[0])
-        return val if 0.0 <= val <= 1.0 else 1.0 / (1.0 + math.exp(-val))
+        return val if 0.0 <= val <= 1.0 else _safe_sigmoid(val)
     m = max(logits)
-    exps = [math.exp(x - m) for x in logits]
+    exps = [math.exp(max(-500.0, x - m)) for x in logits]
     return exps[1] / sum(exps)
 
 
@@ -40,13 +51,16 @@ class OnnxCrossEncoderVerifier:
         model_id_or_path: str = "GPTCache/albert-duplicate-onnx",
         *,
         onnx_filename: str = "model.onnx",
+        tokenizer_id: str | None = None,
         threshold: float = 0.75,
         threads: int = 2,
         scorer: Callable[[str, str], float] | None = None,
     ) -> None:
         self._model_id_or_path = model_id_or_path
         self._onnx_filename = onnx_filename
+        self._tokenizer_id = tokenizer_id
         self._threshold = threshold
+        self._threads = threads
         self._executor = ThreadPoolExecutor(
             max_workers=threads, thread_name_prefix="onnx-verifier"
         )
@@ -64,20 +78,23 @@ class OnnxCrossEncoderVerifier:
         local_path = Path(self._model_id_or_path)
         if local_path.is_file():
             onnx_path = str(local_path)
-            tokenizer_source = str(local_path.parent)
+            default_tokenizer = str(local_path.parent)
         elif local_path.is_dir():
             onnx_path = str(local_path / self._onnx_filename)
-            tokenizer_source = str(local_path)
+            default_tokenizer = str(local_path)
         else:
             from huggingface_hub import hf_hub_download
 
             onnx_path = hf_hub_download(
                 repo_id=self._model_id_or_path, filename=self._onnx_filename
             )
-            tokenizer_source = self._model_id_or_path
+            default_tokenizer = _DEFAULT_TOKENIZERS.get(
+                self._model_id_or_path, self._model_id_or_path
+            )
 
+        tokenizer_source = self._tokenizer_id or default_tokenizer
         sess_opts = ort.SessionOptions()
-        sess_opts.intra_op_num_threads = 2
+        sess_opts.intra_op_num_threads = self._threads
         self._session = ort.InferenceSession(
             onnx_path, sess_options=sess_opts, providers=["CPUExecutionProvider"]
         )
@@ -87,7 +104,9 @@ class OnnxCrossEncoderVerifier:
     def _score_sync(self, stored_prompt: str, query_prompt: str) -> float:
         if self._scorer is not None:
             raw = float(self._scorer(stored_prompt, query_prompt))
-            return raw if 0.0 <= raw <= 1.0 else 1.0 / (1.0 + math.exp(-raw))
+            if not math.isfinite(raw):
+                return 0.0
+            return raw if 0.0 <= raw <= 1.0 else _safe_sigmoid(raw)
 
         import numpy as np
 
