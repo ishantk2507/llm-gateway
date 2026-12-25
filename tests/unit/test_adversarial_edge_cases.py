@@ -102,7 +102,9 @@ def test_blocks_negation_scope_and_double_negation_flips(
 ) -> None:
     """Unordered negation sets miss scope attachment and collapse double negation."""
     res = lexical_verifier.verify_sync(stored, query)
-    assert not res.allowed, f"Negation scope/multiplicity flip falsely allowed: {stored!r} vs {query!r}"
+    assert not res.allowed, (
+        f"Negation scope/multiplicity flip falsely allowed: {stored!r} vs {query!r}"
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -122,7 +124,7 @@ def test_blocks_negation_scope_and_double_negation_flips(
 def test_corpus_common_words_do_not_ignore_core_domain_entities(
     lexical_verifier: LexicalVerifier, stored: str, query: str
 ) -> None:
-    """load_common_words(min_doc_freq=0.02) strips domain nouns like database/cache/latency/cost/python/three."""
+    """Common corpus filtering must not strip domain nouns like database/cache/python/three."""
     res = lexical_verifier.verify_sync(stored, query)
     assert not res.allowed, (
         f"Domain entity/quantifier swap masked by corpus common words: {stored!r} vs {query!r}"
@@ -132,11 +134,13 @@ def test_corpus_common_words_do_not_ignore_core_domain_entities(
 def test_unrelated_prompts_of_corpus_common_words_do_not_collide(
     lexical_verifier: LexicalVerifier,
 ) -> None:
-    """Completely unrelated prompts reduce to empty content sets when all tokens exceed 2% corpus DF."""
+    """Unrelated prompts must not collapse to empty content sets when tokens exceed 2% DF."""
     stored = "Compare latency and cost"
     query = "Design a distributed Python API gateway"
     res = lexical_verifier.verify_sync(stored, query)
-    assert not res.allowed, f"Unrelated prompts collided with empty rare-word sets: {stored!r} vs {query!r}"
+    assert not res.allowed, (
+        f"Unrelated prompts collided with empty rare-word sets: {stored!r} vs {query!r}"
+    )
 
 
 @pytest.mark.parametrize(
@@ -152,7 +156,9 @@ def test_conversational_stopwords_do_not_mask_interrogative_boolean_or_direction
 ) -> None:
     """CONVERSATIONAL_STOPWORDS strips who/when, and/or, and to/from, masking semantic flips."""
     res = lexical_verifier.verify_sync(stored, query)
-    assert not res.allowed, f"Stopword-masked semantic flip falsely allowed: {stored!r} vs {query!r}"
+    assert not res.allowed, (
+        f"Stopword-masked semantic flip falsely allowed: {stored!r} vs {query!r}"
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -187,7 +193,7 @@ def test_blocks_comparison_and_arithmetic_operator_flips(
 def test_blocks_negative_sign_and_currency_symbol_flips(
     lexical_verifier: LexicalVerifier, stored: str, query: str
 ) -> None:
-    """Leading minus signs and currency symbols ($, €) are stripped by both _WORD_RE and _NUMERIC_RE."""
+    """Leading minus signs and currency symbols ($, €) must not be silently dropped."""
     res = lexical_verifier.verify_sync(stored, query)
     assert not res.allowed, f"Sign/currency flip falsely allowed: {stored!r} vs {query!r}"
 
@@ -202,9 +208,11 @@ def test_blocks_negative_sign_and_currency_symbol_flips(
 def test_blocks_symbol_distinguished_languages_and_complexity(
     lexical_verifier: LexicalVerifier, stored: str, query: str
 ) -> None:
-    """C vs C++ and O(n) + O(log n) vs O(n log n) collapse after stripping punctuation and stopwords."""
+    """C vs C++ and O(n)+O(log n) vs O(n log n) must not collapse after stripping punctuation."""
     res = lexical_verifier.verify_sync(stored, query)
-    assert not res.allowed, f"Syntax-distinguished technical prompt falsely allowed: {stored!r} vs {query!r}"
+    assert not res.allowed, (
+        f"Syntax-distinguished technical prompt falsely allowed: {stored!r} vs {query!r}"
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -222,7 +230,7 @@ def test_blocks_symbol_distinguished_languages_and_complexity(
 def test_blocks_leading_dot_decimal_and_percent_boundary_bugs(
     lexical_verifier: LexicalVerifier, stored: str, query: str
 ) -> None:
-    """'.5' extracts as '5' (10x error) and '%?' before '\\b' backtracks so '10%' extracts as '10'."""
+    """'.5' must not extract as '5', and '10%' must not collapse to bare '10'."""
     res = lexical_verifier.verify_sync(stored, query)
     assert not res.allowed, f"Numeric magnitude/unit flip falsely allowed: {stored!r} vs {query!r}"
 
@@ -241,7 +249,7 @@ def test_blocks_leading_dot_decimal_and_percent_boundary_bugs(
 def test_hybrid_l1_blocks_attached_unit_and_alphanumeric_numeric_flips_before_l2(
     stored: str, query: str
 ) -> None:
-    """_NUMERIC_RE uses \\b on both sides, so L1 constraints_only misses attached units & version suffixes."""
+    """Hybrid L1 constraints_only must catch attached units and alphanumeric version flips."""
     l2_called = False
 
     def permissive_l2(_a: str, _b: str) -> float:
@@ -275,7 +283,7 @@ def test_hybrid_l1_blocks_attached_unit_and_alphanumeric_numeric_flips_before_l2
 def test_allows_equivalent_numeric_formatting_paraphrases(
     lexical_verifier: LexicalVerifier, stored: str, query: str
 ) -> None:
-    """Equivalent numeric representations ('1000' vs '1,000', '0.5' vs '.5') are falsely rejected."""
+    """Equivalent numeric formats ('1000' vs '1,000', '0.5' vs '.5') should be allowed."""
     res = lexical_verifier.verify_sync(stored, query)
     assert res.allowed, f"Equivalent numeric formatting falsely blocked: {res.reason}"
 
@@ -296,7 +304,7 @@ def test_allows_equivalent_numeric_formatting_paraphrases(
 def test_allows_equivalent_negation_contraction_expansions(
     lexical_verifier: LexicalVerifier, stored: str, query: str
 ) -> None:
-    """Exact negation token set equality rejects standard contractions ('dont' != 'not', 'cant' != 'cannot')."""
+    """Standard negation contractions ('dont' == 'do not', 'cant' == 'cannot') should match."""
     res = lexical_verifier.verify_sync(stored, query)
     assert res.allowed, f"Equivalent negation contraction falsely blocked: {res.reason}"
 
@@ -315,7 +323,7 @@ def test_allows_equivalent_negation_contraction_expansions(
 def test_hybrid_l1_blocks_hyphenated_negations_missing_contractions_and_polarity_flips(
     stored: str, query: str
 ) -> None:
-    """Hybrid L1 (constraints_only) fails to block hyphenated 'non-'/'no-', 'hasnt', and polarity/temporal flips."""
+    """Hybrid L1 must block hyphenated 'non-'/'no-', 'hasnt', and polarity/temporal flips."""
     l2_called = False
 
     def permissive_l2(_a: str, _b: str) -> float:
@@ -357,7 +365,7 @@ def test_hybrid_l1_blocks_hyphenated_negations_missing_contractions_and_polarity
 def test_blocks_non_latin_script_semantic_flips(
     lexical_verifier: LexicalVerifier, stored: str, query: str
 ) -> None:
-    """_WORD_RE only matches ASCII [a-z0-9], dropping all non-Latin text and allowing unrelated prompts."""
+    """Tokenizer must preserve Unicode scripts rather than dropping non-Latin text."""
     res = lexical_verifier.verify_sync(stored, query)
     assert not res.allowed, f"Non-Latin semantic flip falsely allowed: {stored!r} vs {query!r}"
 
@@ -365,17 +373,19 @@ def test_blocks_non_latin_script_semantic_flips(
 def test_blocks_empty_query_prompt_instead_of_failing_open(
     lexical_verifier: LexicalVerifier,
 ) -> None:
-    """Fail-open was intended for empty legacy stored_prompt, NOT empty query_prompt matching any cached entry."""
+    """Empty query_prompt must never fail-open against a populated stored_prompt."""
     res = lexical_verifier.verify_sync(
         "Write a Python function that reverses a doubly linked list.", ""
     )
-    assert not res.allowed, "Empty query_prompt should never fail-open against a populated stored_prompt"
+    assert not res.allowed, (
+        "Empty query_prompt should never fail-open against a populated stored_prompt"
+    )
 
 
 def test_whitespace_only_stored_prompt_does_not_match_common_word_query(
     lexical_verifier: LexicalVerifier,
 ) -> None:
-    """Whitespace-only stored_prompt bypasses empty check and collides with all-common-word queries."""
+    """Whitespace-only stored_prompt must not collide with real queries."""
     res = lexical_verifier.verify_sync("   ", "Compare latency and cost")
     assert not res.allowed, "Whitespace-only stored prompt falsely matched a real query"
 
@@ -384,7 +394,7 @@ def test_whitespace_only_stored_prompt_does_not_match_common_word_query(
 def test_neural_verifiers_handle_whitespace_only_prompt_without_invoking_scorer(
     cls: type[CrossEncoderVerifier] | type[OnnxCrossEncoderVerifier],
 ) -> None:
-    """'   ' bypasses `if not stored_prompt:` and invokes the neural scorer inconsistently with ''."""
+    """Whitespace-only prompts must short-circuit consistently with empty strings."""
     called = False
 
     def spy_scorer(_a: str, _b: str) -> float:
@@ -413,7 +423,7 @@ def test_neural_verifiers_handle_whitespace_only_prompt_without_invoking_scorer(
 def test_neural_verifiers_handle_extreme_negative_logits_without_overflow(
     cls: type[CrossEncoderVerifier] | type[OnnxCrossEncoderVerifier],
 ) -> None:
-    """Raw logit -1000.0 causes math.exp(1000.0) OverflowError instead of probability ~0.0 rejection."""
+    """Raw logit -1000.0 must map safely to probability 0.0 without OverflowError."""
     v = cls(threshold=0.75, threads=1, scorer=lambda _a, _b: -1000.0)
 
     async def _run() -> None:
@@ -435,7 +445,7 @@ def test_onnx_softmax_positive_handles_extreme_negative_single_logit() -> None:
 
 @pytest.mark.parametrize("logits", [[800.0, 790.0], [-800.0, -790.0]])
 def test_cross_encoder_two_class_softmax_is_numerically_stable(logits: list[float]) -> None:
-    """CrossEncoderVerifier._score_sync lacks max-shift softmax, causing OverflowError or ZeroDivisionError."""
+    """Two-class softmax must shift by max logit to prevent overflow or zero division."""
 
     class _FakeModel:
         def predict(self, _pairs: list[tuple[str, str]]) -> list[list[float]]:
@@ -451,13 +461,11 @@ def test_cross_encoder_two_class_softmax_is_numerically_stable(logits: list[floa
 
 
 def test_to_probability_is_monotonic_across_zero_and_one_boundaries() -> None:
-    """Heuristic `if 0 <= x <= 1: return x else sigmoid(x)` is non-monotonic (1.05 < 0.9; -0.01 > 0.1)."""
-    assert _to_probability(1.05) >= _to_probability(0.9), (
-        f"Non-monotonicity: score 1.05 ({_to_probability(1.05):.4f}) < score 0.9 ({_to_probability(0.9):.4f})"
-    )
-    assert _to_probability(0.1) >= _to_probability(-0.01), (
-        f"Non-monotonicity: score 0.1 ({_to_probability(0.1):.4f}) < score -0.01 ({_to_probability(-0.01):.4f})"
-    )
+    """Probability mapping must remain monotonic across 0.0 and 1.0 boundaries."""
+    p_hi, p_mid = _to_probability(1.05), _to_probability(0.9)
+    assert p_hi >= p_mid, f"Non-monotonicity: score 1.05 ({p_hi:.4f}) < score 0.9 ({p_mid:.4f})"
+    p_pos, p_neg = _to_probability(0.1), _to_probability(-0.01)
+    assert p_pos >= p_neg, f"Non-monotonicity: score 0.1 ({p_pos:.4f}) < score -0.01 ({p_neg:.4f})"
 
 
 @pytest.mark.parametrize("cls", [CrossEncoderVerifier, OnnxCrossEncoderVerifier])
@@ -497,7 +505,7 @@ def test_neural_verifiers_do_not_leak_nan_score(
 
 
 def test_lexical_verifier_and_factory_reject_unknown_mode() -> None:
-    """Typos like 'constraint_only' silently fall through to rare_word_and_constraints instead of raising ValueError."""
+    """Typos like 'constraint_only' must raise ValueError instead of falling through."""
     with pytest.raises(ValueError):
         LexicalVerifier(mode="constraint_only")  # type: ignore[arg-type]
 

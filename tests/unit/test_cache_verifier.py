@@ -114,7 +114,9 @@ def test_allows_legitimate_paraphrases(verifier: LexicalVerifier, stored: str, q
 
 
 def test_fails_open_on_empty_legacy_prompt_text(verifier: LexicalVerifier):
-    assert verifier.verify_sync("", "Write a Python function that reverses a doubly linked list.").allowed
+    assert verifier.verify_sync(
+        "", "Write a Python function that reverses a doubly linked list."
+    ).allowed
 
 
 def test_zero_false_positives_on_golden_adversarial_set(verifier: LexicalVerifier):

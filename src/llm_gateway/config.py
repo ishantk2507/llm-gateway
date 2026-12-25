@@ -41,7 +41,7 @@ class Environment(StrEnum):
 
 
 class Tier(StrEnum):
-    """Routing tiers, cheapest → most capable. Day 4's router imports this."""
+    """Routing tiers, ordered cheapest → most capable."""
 
     CHEAP = "cheap"
     STANDARD = "standard"
@@ -79,7 +79,7 @@ class AppSettings(BaseModel):
 
 
 class AuthSettings(BaseModel):
-    """API-key auth + per-key token bucket (wired up Day 6)."""
+    """API-key authentication and per-key Redis token-bucket rate limiting."""
 
     # Comma-separated in env: GW_AUTH__API_KEYS=gw-demo-key,second-key
     api_keys: set[str] = Field(default_factory=lambda: {"gw-demo-key"})
@@ -226,7 +226,7 @@ class OpenAIProviderSettings(BaseSettings):
 
     api_key: SecretStr = SecretStr("")  # empty → adapter not registered
     base_url: str = "https://api.openai.com/v1"
-    model: str = "gpt-4o-mini"  # placeholder default; tier→model mapping lands Day 4
+    model: str = "gpt-4o-mini"  # default when not overridden by tier mapping
     timeout_s: float = Field(default=10.0, gt=0)
 
 

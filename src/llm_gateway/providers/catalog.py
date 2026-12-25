@@ -137,9 +137,7 @@ async def _fetch_provider_cli(
             if after_id:
                 params["after_id"] = after_id
             url = f"{base}/v1/models?{urllib.parse.urlencode(params)}"
-            payload = _http_get_json(
-                url, {"x-api-key": api_key, "anthropic-version": "2023-06-01"}
-            )
+            payload = _http_get_json(url, {"x-api-key": api_key, "anthropic-version": "2023-06-01"})
             for raw in payload.get("data", []):
                 parsed = parse_anthropic_model(raw)
                 if parsed.id and (not chat_only or parsed.supports_chat()):
@@ -160,7 +158,9 @@ def main() -> None:
         default="all",
     )
     parser.add_argument("--chat-only", action="store_true", help="Only chat-capable models")
-    parser.add_argument("--base-url", default=None, help="Optional base URL override (single provider)")
+    parser.add_argument(
+        "--base-url", default=None, help="Optional base URL override (single provider)"
+    )
     parser.add_argument("--json", action="store_true", dest="as_json", help="Print full JSON")
     args = parser.parse_args()
 

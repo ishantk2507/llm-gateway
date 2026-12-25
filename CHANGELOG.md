@@ -15,6 +15,9 @@
 - **Live multi-provider model discovery (ADR-0008):**
   - Added `DiscoveredModel` + `ProviderAdapter.list_models()` for **Google Gemini** (`nextPageToken` pagination), **OpenAI**, **Groq** (filtering inactive models + context windows), and **Anthropic** (`after_id` cursor pagination).
   - Added TTL-cached `ModelCatalog` (`providers/catalog.py`) + standalone CLI + OpenAI-compatible `GET /v1/models` endpoint (`?provider=...&chat_only=true&refresh=true`).
+- **Codebase readability refactor & visual documentation:**
+  - Decomposed `cache/verifiers/lexical.py` into `lexical_rules.py` (static rules/regexes), `lexical_extract.py` (stateless extractors), and a concise `lexical.py` orchestrator; refactored `main.py`, `api/routes_chat.py`, and `cache/semantic.py` into named stage helpers; added package overview docstrings to all subpackages and synchronized `__version__` to `0.6.0`.
+  - Added [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) (full-project Mermaid flowchart, semantic-cache decision flowchart, 10-minute reading guide, and failure-mode map), [`docs/CODING_AGENT_INTEGRATION.md`](docs/CODING_AGENT_INTEGRATION.md) (future-scope design for Hermes, Claude Code, Aider, OpenCode, and Cursor), and [`docs/NOTEBOOKLM_VIDEO_BRIEF.md`](docs/NOTEBOOKLM_VIDEO_BRIEF.md) (NotebookLM Video Overview source pack, prompt, and storyboard).
 - **Repository cleanup:** Removed 7 empty 0-byte placeholder stubs (`routes_embeddings.py`, `locustfile.py`, `DEMO.md`, `CONTRIBUTING.md`, `scripts/demo.sh`, `scripts/chaos.sh`, `scripts/seed_cache.py`), added MIT `LICENSE`, and updated `README.md` and `docs/BENCHMARKS.md` with measured data.
 
 ## Phase 5: hardening

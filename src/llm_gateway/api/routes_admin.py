@@ -116,8 +116,12 @@ async def health(request: Request) -> HealthResponse:
 async def list_models(
     request: Request,
     provider: str | None = Query(default=None, description="Filter by provider name, e.g. gemini"),
-    chat_only: bool = Query(default=False, description="Only models supporting chat/generateContent"),
-    refresh: bool = Query(default=False, description="Bypass TTL cache and fetch live from provider"),
+    chat_only: bool = Query(
+        default=False, description="Only models supporting chat/generateContent"
+    ),
+    refresh: bool = Query(
+        default=False, description="Bypass TTL cache and fetch live from provider"
+    ),
 ) -> ModelListResponse:
     catalog: ModelCatalog | None = getattr(request.app.state, "catalog", None)
     if catalog is None:

@@ -90,9 +90,7 @@ class OnnxCrossEncoderVerifier:
         self._tokenizer_id = tokenizer_id
         self._threshold = threshold
         self._threads = threads
-        self._executor = ThreadPoolExecutor(
-            max_workers=threads, thread_name_prefix="onnx-verifier"
-        )
+        self._executor = ThreadPoolExecutor(max_workers=threads, thread_name_prefix="onnx-verifier")
         self._scorer = scorer
         self._session: object | None = None
         self._tokenizer: object | None = None
@@ -132,9 +130,7 @@ class OnnxCrossEncoderVerifier:
         sess_opts.intra_op_num_threads = self._threads
         available = ort.get_available_providers()
         providers = ["CPUExecutionProvider"] if "CPUExecutionProvider" in available else available
-        self._session = ort.InferenceSession(
-            onnx_path, sess_options=sess_opts, providers=providers
-        )
+        self._session = ort.InferenceSession(onnx_path, sess_options=sess_opts, providers=providers)
         self._tokenizer = AutoTokenizer.from_pretrained(tokenizer_source)
         return self._session, self._tokenizer
 
@@ -155,9 +151,7 @@ class OnnxCrossEncoderVerifier:
             return_tensors="np",
         )
         input_names = {inp.name for inp in session.get_inputs()}  # type: ignore[attr-defined]
-        feeds = {
-            k: np.asarray(v, dtype=np.int64) for k, v in encoded.items() if k in input_names
-        }
+        feeds = {k: np.asarray(v, dtype=np.int64) for k, v in encoded.items() if k in input_names}
         if "token_type_ids" in input_names and "token_type_ids" not in feeds:
             feeds["token_type_ids"] = np.zeros_like(feeds["input_ids"], dtype=np.int64)
         outputs = session.run(None, feeds)  # type: ignore[attr-defined]

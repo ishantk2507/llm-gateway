@@ -1,7 +1,7 @@
 """The provider seam: one protocol, one registry (DESIGN.md §5.4).
 
 Contract: ``complete()`` ALWAYS returns an OpenAI-schema ``ChatCompletionResponse``.
-Normalization is the adapter's job (Day 2's ``normalizer.py`` does it for the
+Normalization is the adapter's job (``normalizer.py`` handles it for the
 real providers), never the caller's.
 
 The registry is built per-app — a factory, not a module-level global — so
@@ -49,7 +49,7 @@ class ProviderAdapter(ABC):
 
     @abstractmethod
     async def health_check(self) -> bool:
-        """Used by /v1/health and (Day 6) the chaos tooling."""
+        """Used by /v1/health and the admin chaos tooling."""
 
     async def list_models(self) -> list[DiscoveredModel]:
         """Discover models offered by this provider (ADR-0008). Optional by default."""

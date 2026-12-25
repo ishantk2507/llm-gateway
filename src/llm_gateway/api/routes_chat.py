@@ -1,14 +1,20 @@
-"""POST /v1/chat/completions — request lifecycle (DESIGN.md §6), Day-5 edition.
+"""POST /v1/chat/completions — end-to-end request lifecycle (DESIGN.md §6).
 
-validate → stream check → dropped-param warning → CACHE (exact → semantic) →
-ROUTE (header pin > model pin > classifier) → budgeted fallback walk →
-write-through → COST (pricing table, provider-reported usage) → headers.
+Pipeline stages in execution order:
+1. Validate payload, reject unsupported `stream=true`, warn on dropped fields.
+2. Cache lookup (exact SHA-256 -> semantic FAISS + verifier); hits return at $0.
+3. Complexity routing (header pin > model pin > YAML rule classifier).
+4. Budgeted provider execution with retries, circuit breakers, and fallback.
+5. Write-through cache store on success.
+6. Cost attribution from published rates x provider-reported usage + headers.
 
-The middleware handles metrics + persistence from the bound fields; this
-route's only new job is computing cost_usd / cost_saved_usd and binding them.
+The request middleware reads bound structlog fields to record Prometheus
+metrics and persist request logs in one central observation point.
 """
 
 from __future__ import annotations
+
+from typing import Any
 
 from fastapi import APIRouter, Depends, Request, Response
 
@@ -29,10 +35,25 @@ logger = get_logger(__name__)
 _HEADER_TIERS = {"cheap": Tier.CHEAP, "standard": Tier.STANDARD, "premium": Tier.PREMIUM}
 
 
+def _apply_contract_headers(
+    response: Response,
+    *,
+    cache_hit: bool,
+    provider_used: str,
+    routing_tier: str,
+    cost_usd: float,
+) -> None:
+    """Attach the gateway's standard observability headers to the HTTP response."""
+    response.headers["x-cache-hit"] = "true" if cache_hit else "false"
+    response.headers["x-provider-used"] = provider_used
+    response.headers["x-routing-tier"] = routing_tier
+    response.headers["x-cost-usd"] = f"{cost_usd:.4f}"
+
+
 def _resolve_route(
     request: ChatCompletionRequest, http_request: Request, router_svc: RouterService | None
 ) -> tuple[list[ProviderAdapter], str, str]:
-    """→ (chain, routing_tier_label, rule_fired), per DESIGN.md §5.3."""
+    """Resolve `(provider_chain, routing_tier_label, rule_fired)` per DESIGN.md §5.3."""
     header_tier = http_request.headers.get("x-routing-strategy", "").lower().strip()
 
     if router_svc is not None and header_tier in _HEADER_TIERS:
@@ -61,6 +82,73 @@ def _resolve_route(
     return http_request.app.state.providers.default_chain(), "auto", "router_disabled"
 
 
+async def _try_serve_from_cache(
+    request: ChatCompletionRequest,
+    cache: Any,
+    pricing: Any,
+    fastapi_response: Response,
+) -> tuple[ChatCompletionResponse | None, Any]:
+    """Attempt an exact/semantic cache lookup; on hit, bind telemetry and headers."""
+    cache_result = await cache.lookup(request)
+    if not cache_result.hit:
+        return None, cache_result
+
+    # A hit costs $0 and saves what the stored response originally cost: the
+    # cached entry carries the model + usage it was served with.
+    saved_usd = 0.0
+    if pricing is not None:
+        saved_usd = pricing.estimate(
+            cache_result.response.model, cache_result.response.usage
+        ).cost_usd
+
+    usage = cache_result.response.usage
+    fields: dict[str, Any] = {
+        "model": request.model,
+        "provider_used": "cache",
+        "routing_tier": "cache",
+        "cache_hit": True,
+        "cache_layer": cache_result.layer,
+        "tokens_in": usage.prompt_tokens,
+        "tokens_out": usage.completion_tokens,
+        "cost_usd": 0.0,
+        "cost_saved_usd": saved_usd,
+    }
+    if cache_result.similarity is not None:
+        fields["similarity_score"] = cache_result.similarity
+
+    bind_log_fields(**fields)
+    _apply_contract_headers(
+        fastapi_response,
+        cache_hit=True,
+        provider_used="cache",
+        routing_tier="cache",
+        cost_usd=0.0,
+    )
+    return cache_result.response, cache_result
+
+
+def _bind_near_miss_telemetry(cache_result: Any) -> None:
+    """Attach semantic near-miss and verifier-block calibration fields to logs."""
+    if cache_result is None or not cache_result.near_miss:
+        return
+    nm_fields: dict[str, Any] = {"near_miss": True, "similarity_score": cache_result.similarity}
+    if cache_result.near_miss_reason is not None:
+        nm_fields["near_miss_reason"] = cache_result.near_miss_reason
+    if cache_result.guard_reason is not None:
+        nm_fields["guard_block"] = cache_result.guard_reason
+    bind_log_fields(**nm_fields)
+
+
+def _price_completion(pricing: Any, completion: ChatCompletionResponse) -> float:
+    """Price a provider completion from published rates and provider-reported usage."""
+    if pricing is None:
+        return 0.0
+    estimate = pricing.estimate(completion.model, completion.usage)
+    if not estimate.priced:
+        bind_log_fields(priced=False)  # never a silent zero (ADR-0008 rule)
+    return estimate.cost_usd
+
+
 @router.post(
     "/v1/chat/completions",
     response_model=ChatCompletionResponse,
@@ -72,6 +160,7 @@ async def create_chat_completion(
     fastapi_response: Response,
     http_request: Request,
 ) -> ChatCompletionResponse:
+    # 1. Input contract checks
     if request.stream:
         raise StreamNotSupported()
 
@@ -82,7 +171,6 @@ async def create_chat_completion(
         )
 
     settings: Settings = http_request.app.state.settings
-    # registry: ProviderRegistry = http_request.app.state.providers
     router_svc: RouterService | None = getattr(http_request.app.state, "router", None)
     if router_svc is None or not settings.router.enabled:
         router_svc = None
@@ -90,75 +178,38 @@ async def create_chat_completion(
     pricing = getattr(http_request.app.state, "pricing", None)
     bypass = http_request.headers.get("x-cache", "").lower() == "bypass"
 
-    # ── cache lookup: hits never touch a provider, a router, or a bill ──
+    # 2. Cache lookup: hits never touch a provider, a router, or a bill
     cache_result = None
     if cache is not None and not bypass:
-        cache_result = await cache.lookup(request)
-        if cache_result.hit:
-            # A hit costs nothing — and SAVES what the stored response would
-            # have cost: the cached entry carries the model + usage it was
-            # served with, so price exactly what you didn't spend.
-            saved_usd = 0.0
-            if pricing is not None:
-                saved_usd = pricing.estimate(
-                    cache_result.response.model, cache_result.response.usage
-                ).cost_usd
-            usage = cache_result.response.usage
-            fields: dict = {
-                "model": request.model,
-                "provider_used": "cache",
-                "routing_tier": "cache",
-                "cache_hit": True,
-                "cache_layer": cache_result.layer,
-                "tokens_in": usage.prompt_tokens,
-                "tokens_out": usage.completion_tokens,
-                "cost_usd": 0.0,
-                "cost_saved_usd": saved_usd,
-            }
-            if cache_result.similarity is not None:
-                fields["similarity_score"] = cache_result.similarity
-            bind_log_fields(**fields)
-            fastapi_response.headers["x-cache-hit"] = "true"
-            fastapi_response.headers["x-provider-used"] = "cache"
-            fastapi_response.headers["x-routing-tier"] = "cache"
-            fastapi_response.headers["x-cost-usd"] = "0.0000"
-            return cache_result.response
+        cached_response, cache_result = await _try_serve_from_cache(
+            request, cache, pricing, fastapi_response
+        )
+        if cached_response is not None:
+            return cached_response
 
-    # ── routing ──
+    # 3. Complexity routing
     chain, tier_label, rule_fired = _resolve_route(request, http_request, router_svc)
-
-    # ── miss: budgeted fallback walk ──
-    budget = TimeoutBudget(settings.reliability.request_timeout_budget_s)
     bind_log_fields(
         model=request.model,
         provider_chain=[p.name for p in chain],
         routing_tier=tier_label,
         rule_fired=rule_fired,
     )
-    if cache_result is not None and cache_result.near_miss:
-        nm_fields: dict = {"near_miss": True, "similarity_score": cache_result.similarity}
-        if cache_result.near_miss_reason is not None:
-            nm_fields["near_miss_reason"] = cache_result.near_miss_reason
-        if cache_result.guard_reason is not None:
-            nm_fields["guard_block"] = cache_result.guard_reason
-        bind_log_fields(**nm_fields)
+    _bind_near_miss_telemetry(cache_result)
 
+    # 4. Budgeted fallback execution across the resolved provider chain
+    budget = TimeoutBudget(settings.reliability.request_timeout_budget_s)
     breakers: BreakerBoard | None = getattr(http_request.app.state, "breakers", None)
     completion, provider_name = await execute_with_fallback(
         chain, request, budget=budget, settings=settings.reliability, breakers=breakers
     )
 
-    if cache is not None:  # write-through — after success only
+    # 5. Write-through cache store (after success only)
+    if cache is not None:
         await cache.store(request, completion)
 
-    # ── cost: published rates × provider-reported usage. Never estimated. ──
-    cost_usd = 0.0
-    if pricing is not None:
-        estimate = pricing.estimate(completion.model, completion.usage)
-        cost_usd = estimate.cost_usd
-        if not estimate.priced:
-            bind_log_fields(priced=False)  # never a silent zero (ADR-0008 rule)
-
+    # 6. Cost attribution and response headers
+    cost_usd = _price_completion(pricing, completion)
     usage = completion.usage
     bind_log_fields(
         cache_hit=False,
@@ -167,8 +218,11 @@ async def create_chat_completion(
         tokens_out=usage.completion_tokens,
         cost_usd=cost_usd,
     )
-    fastapi_response.headers["x-cache-hit"] = "false"
-    fastapi_response.headers["x-provider-used"] = provider_name
-    fastapi_response.headers["x-routing-tier"] = tier_label
-    fastapi_response.headers["x-cost-usd"] = f"{cost_usd:.4f}"
+    _apply_contract_headers(
+        fastapi_response,
+        cache_hit=False,
+        provider_used=provider_name,
+        routing_tier=tier_label,
+        cost_usd=cost_usd,
+    )
     return completion

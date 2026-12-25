@@ -3,7 +3,7 @@
 The route talks only to this class. Near-misses (similarity ∈ [floor,
 threshold)) are NOT errors — the service surfaces them so the route can bind
 them onto the request log line as calibration data (§5.2), the input for
-Day 6's threshold sweep.
+`benchmarks/threshold_sweep.py`.
 """
 
 from __future__ import annotations

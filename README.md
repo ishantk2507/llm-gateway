@@ -60,7 +60,7 @@ flowchart TD
     NZ --> OBS["Observability<br/>JSON Logs · Prometheus · SQLite/Postgres"]
 ```
 
-Full system design: [`docs/DESIGN.md`](docs/DESIGN.md) · ADRs: [`docs/adr/`](docs/adr/)
+Full project flowchart & 10-minute reading guide: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · Design spec: [`docs/DESIGN.md`](docs/DESIGN.md) · ADRs: [`docs/adr/`](docs/adr/) · Coding-agent roadmap: [`docs/CODING_AGENT_INTEGRATION.md`](docs/CODING_AGENT_INTEGRATION.md) · Video brief: [`docs/NOTEBOOKLM_VIDEO_BRIEF.md`](docs/NOTEBOOKLM_VIDEO_BRIEF.md)
 
 ## Quickstart
 
@@ -140,7 +140,7 @@ llm-gateway/
 │   │   ├── semantic.py                  # thread-safe FAISS + SQLite + atomic persistence
 │   │   ├── embedder.py                  # MiniLM in ThreadPoolExecutor
 │   │   ├── policy.py                    # cacheability, system/param scope, model_family
-│   │   └── verifiers/                   # pluggable base · lexical · cross_encoder · onnx · hybrid
+│   │   └── verifiers/                   # base · lexical (+ _rules/_extract) · cross_encoder · onnx · hybrid
 │   ├── router/                          # classifier.py · features.py · mapping.py
 │   ├── providers/                       # base · catalog · openai · anthropic · gemini · groq · local · mock · normalizer
 │   ├── reliability/                     # circuit_breaker · retry · fallback · rate_limiter
@@ -157,7 +157,7 @@ llm-gateway/
 ├── tests/                               # unit (incl. 61 adversarial edge cases) · contract · integration · chaos
 ├── dashboards/                          # auto-provisioned Grafana dashboard
 ├── scripts/                             # smoke_test.py · agent_smoke_test.py
-└── docs/                                # DESIGN · API · BENCHMARKS · ROUTER_EVAL · RUNBOOK · adr/
+└── docs/                                # ARCHITECTURE · DESIGN · CODING_AGENT_INTEGRATION · NOTEBOOKLM_VIDEO_BRIEF · BENCHMARKS · ROUTER_EVAL · RUNBOOK · adr/
 ```
 
 ## Roadmap

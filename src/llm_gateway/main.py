@@ -1,6 +1,10 @@
-"""App factory + lifespan. Tests inject providers=/cache=/pricing=/
-repository=/breakers=/rate_limiter=; production builds from settings and
-fails loudly when infrastructure is missing."""
+"""Application factory and FastAPI lifespan wiring.
+
+Tests inject fakes directly via keyword arguments (`providers=`, `cache=`,
+`pricing=`, `repository=`, `breakers=`, `rate_limiter=`); production builds
+each subsystem from `Settings` and fails loudly when required infrastructure
+is unavailable.
+"""
 
 from __future__ import annotations
 
@@ -8,6 +12,7 @@ import sys
 import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from typing import Any
 
 from fastapi import FastAPI
 
@@ -32,6 +37,83 @@ from llm_gateway.schemas.errors import install_exception_handlers
 logger = get_logger(__name__)
 
 
+async def _init_cache(
+    settings: Settings,
+    injected: CacheService | None,
+    verifier_backend: str | None,
+) -> tuple[CacheService | None, Any]:
+    """Build the two-layer cache outside TEST unless an instance was injected.
+
+    Test apps inject their own cache (fakeredis + tmp paths) so auto-building
+    in TEST would demand a live Redis instance and write into the repo.
+    """
+    if injected is not None:
+        return injected, None
+    if not settings.cache.enabled or settings.app.environment == Environment.TEST:
+        return None, None
+    return await build_cache(settings, verifier_backend=verifier_backend)
+
+
+def _init_observability(
+    settings: Settings,
+    pricing: PricingService | None,
+    repository: RequestRepository | None,
+) -> tuple[PricingService | None, RequestRepository | None]:
+    """Wire pricing lookup and request-log persistence outside TEST."""
+    if settings.app.environment == Environment.TEST:
+        return pricing, repository
+    resolved_pricing = pricing or PricingService(settings.observability.pricing_path)
+    resolved_repo = repository or RequestRepository(settings.observability.database_url)
+    return resolved_pricing, resolved_repo
+
+
+def _init_rate_limiter(
+    settings: Settings,
+    injected: TokenBucketLimiter | None,
+    shared_redis: Any,
+) -> tuple[TokenBucketLimiter | None, Any]:
+    """Attach a per-API-key token bucket when auth keys are configured.
+
+    Reuses the cache's Redis pool when present; otherwise creates a lazy client
+    so zero-infra boot still succeeds (first request logs `rate_limiter_unavailable`
+    and fails open).
+    """
+    if injected is not None or not settings.auth.api_keys:
+        return injected, None
+
+    owned_redis = None
+    if shared_redis is not None:
+        client = shared_redis
+    else:
+        from redis import asyncio as aioredis
+
+        client = aioredis.from_url(settings.redis.url)
+        owned_redis = client
+
+    limiter = TokenBucketLimiter(
+        client, rpm=settings.auth.rate_limit_rpm, burst=settings.auth.rate_limit_burst
+    )
+    return limiter, owned_redis
+
+
+async def _shutdown_resources(
+    app: FastAPI,
+    *,
+    cache_redis: Any,
+    limiter_redis: Any,
+) -> None:
+    """Close stateful resources in reverse initialization order."""
+    if app.state.cache is not None:
+        await app.state.cache.aclose()
+    if cache_redis is not None:
+        await cache_redis.aclose()
+    if limiter_redis is not None:
+        await limiter_redis.aclose()
+    if app.state.repository is not None:
+        await app.state.repository.aclose()
+    await app.state.providers.close_all()
+
+
 def create_app(
     settings: Settings | None = None,
     *,
@@ -43,6 +125,7 @@ def create_app(
     breakers: BreakerBoard | None = None,
     rate_limiter: TokenBucketLimiter | None = None,
 ) -> FastAPI:
+    """Construct and wire the FastAPI gateway application."""
     settings = settings or get_settings()
 
     configure_logging(
@@ -52,13 +135,12 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        app.state.settings = settings
-        app.state.providers = providers or build_registry(settings)
-        app.state.started_at = time.monotonic()
-
         from llm_gateway.providers.catalog import ModelCatalog
         from llm_gateway.router.mapping import build_router
 
+        app.state.settings = settings
+        app.state.providers = providers or build_registry(settings)
+        app.state.started_at = time.monotonic()
         app.state.catalog = ModelCatalog(app.state.providers)
 
         app.state.router = (
@@ -69,54 +151,22 @@ def create_app(
             else None
         )
 
-        # Test apps inject their own cache/pricing/repository (fakeredis, tmp
-        # paths, round-number tables); auto-building in TEST would demand a
-        # live Redis and write to the repo — test concerns, not runtime ones.
-        redis_client = None
-        app.state.cache = cache
-        if (
-            cache is None
-            and settings.cache.enabled
-            and settings.app.environment != Environment.TEST
-        ):
-            service, redis_client = await build_cache(settings, verifier_backend=verifier_backend)
-            app.state.cache = service
+        app.state.cache, cache_redis = await _init_cache(settings, cache, verifier_backend)
+        app.state.pricing, app.state.repository = _init_observability(settings, pricing, repository)
 
-        app.state.pricing = pricing
-        app.state.repository = repository
-        if settings.app.environment != Environment.TEST:
-            if pricing is None:
-                app.state.pricing = PricingService(settings.observability.pricing_path)
-            if repository is None:
-                app.state.repository = RequestRepository(settings.observability.database_url)
-
-        # Breakers: pure in-memory — always on, even in TEST (tests inject
+        # Breakers are pure in-memory — always on, even in TEST (tests inject
         # their own board with a fake clock when they need determinism).
         app.state.breakers = breakers or BreakerBoard(
             settings.reliability, on_state=set_breaker_state
         )
-        # Light the gauge for every registered provider: absence reads as
-        # "no data", which is a lie on day one of the panel's life.
+        # Prime the Prometheus gauge for every registered provider so dashboards
+        # show CLOSED (0) instead of "no data" before the first failure.
         for provider in app.state.providers.all():
             set_breaker_state(provider.name, 0)
 
-        # Rate limiter: only when keys are configured. Reuses the cache's
-        # Redis pool when present; otherwise a lazy client of its own —
-        # redis-py connects on first command, so zero-infra boot is preserved
-        # (first request logs rate_limiter_unavailable and fails open).
-        lazy_redis = None
-        app.state.rate_limiter = rate_limiter
-        if rate_limiter is None and settings.auth.api_keys:
-            if redis_client is not None:
-                client = redis_client
-            else:
-                from redis import asyncio as aioredis
-
-                client = aioredis.from_url(settings.redis.url)
-                lazy_redis = client
-            app.state.rate_limiter = TokenBucketLimiter(
-                client, rpm=settings.auth.rate_limit_rpm, burst=settings.auth.rate_limit_burst
-            )
+        app.state.rate_limiter, limiter_redis = _init_rate_limiter(
+            settings, rate_limiter, cache_redis
+        )
 
         active_verifier = verifier_backend or settings.cache.verifier_backend
         logger.info(
@@ -132,15 +182,7 @@ def create_app(
         )
         yield
 
-        if app.state.cache is not None:
-            await app.state.cache.aclose()
-        if redis_client is not None:
-            await redis_client.aclose()
-        if lazy_redis is not None:
-            await lazy_redis.aclose()
-        if app.state.repository is not None:
-            await app.state.repository.aclose()
-        await app.state.providers.close_all()
+        await _shutdown_resources(app, cache_redis=cache_redis, limiter_redis=limiter_redis)
 
     app = FastAPI(title=settings.app.app_name, version=__version__, lifespan=lifespan)
     app.add_middleware(RequestLoggingMiddleware)

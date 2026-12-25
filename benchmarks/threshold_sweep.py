@@ -263,13 +263,15 @@ def run_full_sweep(
 
 
 def render_markdown(results: list[Metrics], *, pair_count: int, mode_label: str) -> str:
+    today = datetime.now(UTC).date()
     lines = [
         "# Semantic Cache Threshold Sweep & Verifier Bake-Off",
         "",
-        f"_Generated on {datetime.now(UTC).date()} ({mode_label}) across {pair_count} labeled pairs "
-        f"from `evals/cache_golden_set.jsonl`._",
+        f"_Generated on {today} ({mode_label}) across {pair_count} labeled pairs "
+        "from `evals/cache_golden_set.jsonl`._",
         "",
-        "| Strategy | Threshold | TP | FP | TN | FN | Precision | Recall | F0.5 | Macro F1 | FPR | Avg Verify (ms) |",
+        "| Strategy | Threshold | TP | FP | TN | FN | Precision | Recall "
+        "| F0.5 | Macro F1 | FPR | Avg Verify (ms) |",
         "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for r in results:
@@ -284,8 +286,12 @@ def render_markdown(results: list[Metrics], *, pair_count: int, mode_label: str)
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Semantic cache threshold sweep & verifier bake-off.")
-    parser.add_argument("--golden-set", type=Path, default=ROOT / "evals" / "cache_golden_set.jsonl")
+    parser = argparse.ArgumentParser(
+        description="Semantic cache threshold sweep & verifier bake-off."
+    )
+    parser.add_argument(
+        "--golden-set", type=Path, default=ROOT / "evals" / "cache_golden_set.jsonl"
+    )
     parser.add_argument("--corpus", type=Path, default=ROOT / "evals" / "golden_set.jsonl")
     parser.add_argument("--model", default="sentence-transformers/all-MiniLM-L6-v2")
     parser.add_argument(

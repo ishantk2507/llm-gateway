@@ -3,7 +3,7 @@
 Failure semantics (unchanged): pinned-single final failure → 502; routed
 chain exhausted → 503; budget death → 504.
 
-Breaker integration (Day 6):
+Breaker integration:
 - A provider whose breaker refuses admission is SKIPPED — logged, no calls,
   no window samples (skipping is not an outcome).
 - Every with_retries CONCLUSION maps to exactly ONE breaker outcome:

@@ -37,7 +37,11 @@ def _stable_softmax_positive(logits: list[float]) -> float:
     vals = [float(v) for v in logits]
     if any(not math.isfinite(v) for v in vals):
         raise ValueError(f"non-finite cross-encoder logits: {logits!r}")
-    if len(vals) == 2 and all(0.0 <= v <= 1.0 for v in vals) and abs((vals[0] + vals[1]) - 1.0) < 1e-3:
+    if (
+        len(vals) == 2
+        and all(0.0 <= v <= 1.0 for v in vals)
+        and abs((vals[0] + vals[1]) - 1.0) < 1e-3
+    ):
         return vals[1]
     m = max(vals)
     exps = [math.exp(max(-500.0, v - m)) for v in vals]
@@ -63,9 +67,7 @@ class CrossEncoderVerifier:
     ) -> None:
         self._model_name = model_name
         self._threshold = threshold
-        self._executor = ThreadPoolExecutor(
-            max_workers=threads, thread_name_prefix="ce-verifier"
-        )
+        self._executor = ThreadPoolExecutor(max_workers=threads, thread_name_prefix="ce-verifier")
         self._scorer = scorer
         self._model: object | None = None
 

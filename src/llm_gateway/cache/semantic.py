@@ -54,6 +54,15 @@ class SemanticResult:
     guard_reason: str | None = None
 
 
+@dataclass(frozen=True)
+class _Candidate:
+    """A FAISS neighbor that passed family and TTL filtering."""
+
+    score: float
+    response_json: str
+    stored_prompt: str
+
+
 class SemanticCache:
     def __init__(
         self,
@@ -93,84 +102,115 @@ class SemanticCache:
     # ── lookup ─────────────────────────────────────────────────────────────
 
     async def lookup(self, prompt: str, family: str) -> SemanticResult:
+        """Return the highest-scoring verified semantic match, a near-miss, or a miss.
+
+        FAISS + SQLite reads run under `self._lock`; candidate verification
+        runs outside the lock so neural L2 verifiers never block concurrent I/O.
+        """
         vector = await self._embedder.embed(prompt)
         now = time.time()
-        candidates: list[tuple[float, str, str]] = []
-        expired_ids: list[int] = []
 
         async with self._lock:
-            if self._index.ntotal == 0:
-                return SemanticResult("miss")
-            scores, ids = await asyncio.to_thread(self._search, vector)
-            for score, faiss_id in zip(scores[0], ids[0], strict=True):
-                if faiss_id == -1:
-                    continue
-                row = self._fetch_row(int(faiss_id))
-                if row is None:
-                    continue  # index/db drift — skip, don't crash
-                _, row_family, response_json, _, expires_at, stored_prompt = row
-                if row_family != family:
-                    continue
-                if expires_at <= now:
-                    expired_ids.append(int(faiss_id))
-                    continue
-                if float(score) < self._settings.near_miss_floor:
-                    break  # below the floor — nothing lower can qualify
-                candidates.append((float(score), response_json, stored_prompt))
-
-            if expired_ids:
-                self._index.remove_ids(np.asarray(expired_ids, dtype=np.int64))
-                self._delete_rows(expired_ids)
-                self._write_index_atomic()
+            candidates = await self._collect_candidates_locked(vector, family, now)
 
         first_near_miss: SemanticResult | None = None
-        for score, response_json, stored_prompt in candidates:
-            if score >= self._settings.similarity_threshold:
-                if self._verifier is not None and stored_prompt:
-                    verdict = await self._verifier.verify(
-                        stored_prompt, prompt, similarity=score
-                    )
-                    if not verdict.allowed:
-                        if first_near_miss is None:
-                            first_near_miss = SemanticResult(
-                                "near_miss",
-                                score,
-                                near_miss_reason=f"verifier_reject:{verdict.backend}",
-                                guard_reason=verdict.reason,
-                            )
-                        continue  # check candidates #2..K before giving up
-                return SemanticResult(
-                    "hit", score, ChatCompletionResponse.model_validate_json(response_json)
-                )
+        for candidate in candidates:
+            hit, near_miss = await self._evaluate_candidate(candidate, prompt)
+            if hit is not None:
+                return hit
+            if first_near_miss is None and near_miss is not None:
+                first_near_miss = near_miss
 
-            # Ambiguous near-miss band [near_miss_floor, similarity_threshold)
-            if (
-                self._verifier is not None
-                and self._verifier.supports_near_miss_promotion
-                and stored_prompt
-            ):
-                verdict = await self._verifier.verify(stored_prompt, prompt, similarity=score)
-                if verdict.allowed:
-                    return SemanticResult(
-                        "hit",
-                        score,
-                        ChatCompletionResponse.model_validate_json(response_json),
-                    )
-                if first_near_miss is None:
-                    first_near_miss = SemanticResult(
+        return first_near_miss if first_near_miss is not None else SemanticResult("miss")
+
+    async def _collect_candidates_locked(
+        self, vector: np.ndarray, family: str, now: float
+    ) -> list[_Candidate]:
+        """Search FAISS top-K, filter by family/TTL, lazily purge expired rows."""
+        if self._index.ntotal == 0:
+            return []
+
+        scores, ids = await asyncio.to_thread(self._search, vector)
+        candidates: list[_Candidate] = []
+        expired_ids: list[int] = []
+
+        for score, faiss_id in zip(scores[0], ids[0], strict=True):
+            if faiss_id == -1:
+                continue
+            row = self._fetch_row(int(faiss_id))
+            if row is None:
+                continue  # index/db drift — skip rather than crashing
+            _, row_family, response_json, _, expires_at, stored_prompt = row
+            if row_family != family:
+                continue
+            if expires_at <= now:
+                expired_ids.append(int(faiss_id))
+                continue
+            if float(score) < self._settings.near_miss_floor:
+                break  # scores sort descending — nothing lower can qualify
+            candidates.append(_Candidate(float(score), response_json, stored_prompt))
+
+        if expired_ids:
+            self._remove_ids_locked(expired_ids)
+
+        return candidates
+
+    async def _evaluate_candidate(
+        self, candidate: _Candidate, query_prompt: str
+    ) -> tuple[SemanticResult | None, SemanticResult | None]:
+        """Verify one candidate and return `(hit, near_miss)`."""
+        score = candidate.score
+        above_threshold = score >= self._settings.similarity_threshold
+
+        # High-similarity candidate: accept directly if no verifier, or verify first.
+        if above_threshold:
+            if self._verifier is not None and candidate.stored_prompt:
+                verdict = await self._verifier.verify(
+                    candidate.stored_prompt, query_prompt, similarity=score
+                )
+                if not verdict.allowed:
+                    return None, SemanticResult(
                         "near_miss",
                         score,
                         near_miss_reason=f"verifier_reject:{verdict.backend}",
                         guard_reason=verdict.reason,
                     )
-                continue
+            return (
+                SemanticResult(
+                    "hit",
+                    score,
+                    ChatCompletionResponse.model_validate_json(candidate.response_json),
+                ),
+                None,
+            )
 
-            if first_near_miss is None:
-                first_near_miss = SemanticResult(
-                    "near_miss", score, near_miss_reason="threshold_band"
+        # Ambiguous near-miss band [near_miss_floor, similarity_threshold):
+        # neural/hybrid verifiers may promote a true paraphrase here.
+        if (
+            self._verifier is not None
+            and self._verifier.supports_near_miss_promotion
+            and candidate.stored_prompt
+        ):
+            verdict = await self._verifier.verify(
+                candidate.stored_prompt, query_prompt, similarity=score
+            )
+            if verdict.allowed:
+                return (
+                    SemanticResult(
+                        "hit",
+                        score,
+                        ChatCompletionResponse.model_validate_json(candidate.response_json),
+                    ),
+                    None,
                 )
+            return None, SemanticResult(
+                "near_miss",
+                score,
+                near_miss_reason=f"verifier_reject:{verdict.backend}",
+                guard_reason=verdict.reason,
+            )
 
-        return first_near_miss if first_near_miss is not None else SemanticResult("miss")
+        return None, SemanticResult("near_miss", score, near_miss_reason="threshold_band")
 
     # ── store ──────────────────────────────────────────────────────────────
 
