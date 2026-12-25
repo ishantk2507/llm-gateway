@@ -44,14 +44,14 @@ def model_family(model: str) -> str:
         return "mock"
     if model in VIRTUAL_MODELS:
         return "routed"
+    if model.startswith("gpt-oss"):
+        return "groq"
     if model.startswith(("gpt-", "o1", "o3", "chatgpt")):
         return "openai"
     if model.startswith("claude-"):
         return "anthropic"
     if model.startswith("gemini-"):
         return "gemini"
-    if model.startswith("gpt-oss"):
-        return "groq"
     return "other"
 
 

@@ -1,0 +1,357 @@
+{
+  "generated_at": "2026-12-25T11:45:12.955923+00:00",
+  "mode": "verifier_only",
+  "pair_count": 60,
+  "metrics": [
+    {
+      "strategy": "cosine_only_candidate_pass",
+      "threshold": null,
+      "tp": 25,
+      "fp": 35,
+      "tn": 0,
+      "fn": 0,
+      "precision": 0.4167,
+      "recall": 1.0,
+      "f1": 0.5882,
+      "fpr": 1.0,
+      "avg_verify_ms": 0.0
+    },
+    {
+      "strategy": "l1:constraints_only",
+      "threshold": null,
+      "tp": 25,
+      "fp": 26,
+      "tn": 9,
+      "fn": 0,
+      "precision": 0.4902,
+      "recall": 1.0,
+      "f1": 0.6579,
+      "fpr": 0.7429,
+      "avg_verify_ms": 0.018
+    },
+    {
+      "strategy": "l1:rare_word_and_constraints",
+      "threshold": null,
+      "tp": 23,
+      "fp": 0,
+      "tn": 35,
+      "fn": 2,
+      "precision": 1.0,
+      "recall": 0.92,
+      "f1": 0.9583,
+      "fpr": 0.0,
+      "avg_verify_ms": 0.024
+    },
+    {
+      "strategy": "l1:full_containment",
+      "threshold": null,
+      "tp": 23,
+      "fp": 0,
+      "tn": 35,
+      "fn": 2,
+      "precision": 1.0,
+      "recall": 0.92,
+      "f1": 0.9583,
+      "fpr": 0.0,
+      "avg_verify_ms": 0.048
+    }
+  ],
+  "rare_word_and_constraints_blocks": [
+    {
+      "category": "adversarial_adjective",
+      "equivalent": false,
+      "stored": "Write a Python function that reverses a linked list.",
+      "query": "Write a Python function that reverses a doubly linked list.",
+      "reason": "guard_block: rare_word_mismatch(doubly)",
+      "score": null
+    },
+    {
+      "category": "adversarial_typo_adjective",
+      "equivalent": false,
+      "stored": "Write a Python function that reverses a linked list.",
+      "query": "Write a Python function that reverses a doubely linked list.",
+      "reason": "guard_block: rare_word_mismatch(doubely)",
+      "score": null
+    },
+    {
+      "category": "adversarial_adjective",
+      "equivalent": false,
+      "stored": "Write a Python function that reverses a doubly linked list.",
+      "query": "Write a Python function that reverses a linked list.",
+      "reason": "guard_block: rare_word_mismatch(doubly)",
+      "score": null
+    },
+    {
+      "category": "adversarial_negation",
+      "equivalent": false,
+      "stored": "How do I make a mint julep?",
+      "query": "How do I make a julep without mint?",
+      "reason": "guard_block: negation_mismatch(without)",
+      "score": null
+    },
+    {
+      "category": "adversarial_negation",
+      "equivalent": false,
+      "stored": "Write a recursive binary search in Python.",
+      "query": "Write a binary search in Python without recursion.",
+      "reason": "guard_block: negation_mismatch(without)",
+      "score": null
+    },
+    {
+      "category": "adversarial_negation",
+      "equivalent": false,
+      "stored": "Explain how to sort a list in place in Python.",
+      "query": "Explain how to sort a list without modifying it in place in Python.",
+      "reason": "guard_block: negation_mismatch(without)",
+      "score": null
+    },
+    {
+      "category": "adversarial_negation",
+      "equivalent": false,
+      "stored": "Should I use global variables in Python?",
+      "query": "Why should I never use global variables in Python?",
+      "reason": "guard_block: negation_mismatch(never)",
+      "score": null
+    },
+    {
+      "category": "adversarial_negation",
+      "equivalent": false,
+      "stored": "How do I delete all files in a directory?",
+      "query": "How do I delete all files in a directory except log files?",
+      "reason": "guard_block: negation_mismatch(except)",
+      "score": null
+    },
+    {
+      "category": "adversarial_version",
+      "equivalent": false,
+      "stored": "What changed in Python 3.11?",
+      "query": "What changed in Python 3.12?",
+      "reason": "guard_block: numeric_mismatch(3.11,3.12)",
+      "score": null
+    },
+    {
+      "category": "adversarial_year",
+      "equivalent": false,
+      "stored": "What were the top AI breakthroughs in 2023?",
+      "query": "What were the top AI breakthroughs in 2024?",
+      "reason": "guard_block: numeric_mismatch(2023,2024)",
+      "score": null
+    },
+    {
+      "category": "adversarial_numeric",
+      "equivalent": false,
+      "stored": "Explain HTTP 401 status code.",
+      "query": "Explain HTTP 403 status code.",
+      "reason": "guard_block: numeric_mismatch(401,403)",
+      "score": null
+    },
+    {
+      "category": "adversarial_version",
+      "equivalent": false,
+      "stored": "Migrate an API from v1 to v2.",
+      "query": "Migrate an API from v2 to v3.",
+      "reason": "guard_block: numeric_mismatch(v1,v3)",
+      "score": null
+    },
+    {
+      "category": "adversarial_numeric",
+      "equivalent": false,
+      "stored": "How do I allocate a 16GB swap file on Ubuntu?",
+      "query": "How do I allocate a 32GB swap file on Ubuntu?",
+      "reason": "guard_block: rare_word_mismatch(16gb,32gb)",
+      "score": null
+    },
+    {
+      "category": "adversarial_entity",
+      "equivalent": false,
+      "stored": "Write a function to reverse a list in Python.",
+      "query": "Write a function to reverse a string in Python.",
+      "reason": "guard_block: rare_word_mismatch(list,string)",
+      "score": null
+    },
+    {
+      "category": "adversarial_entity",
+      "equivalent": false,
+      "stored": "Implement an LRU cache in Python.",
+      "query": "Implement an LFU cache in Python.",
+      "reason": "guard_block: rare_word_mismatch(lfu,lru)",
+      "score": null
+    },
+    {
+      "category": "adversarial_adjective",
+      "equivalent": false,
+      "stored": "Implement a min heap in Python.",
+      "query": "Implement a max heap in Python.",
+      "reason": "guard_block: rare_word_mismatch(max,min)",
+      "score": null
+    },
+    {
+      "category": "adversarial_entity",
+      "equivalent": false,
+      "stored": "Explain TCP congestion control.",
+      "query": "Explain TCP flow control.",
+      "reason": "guard_block: rare_word_mismatch(congestion,flow)",
+      "score": null
+    },
+    {
+      "category": "adversarial_domain",
+      "equivalent": false,
+      "stored": "Explain the circuit breaker pattern in distributed systems.",
+      "query": "Explain what a circuit breaker does in home electrical wiring.",
+      "reason": "guard_block: rare_word_mismatch(electrical,home,pattern,systems,wiring)",
+      "score": null
+    },
+    {
+      "category": "adversarial_entity",
+      "equivalent": false,
+      "stored": "What is the capital of France?",
+      "query": "What is the capital of Georgia?",
+      "reason": "guard_block: rare_word_mismatch(france,georgia)",
+      "score": null
+    },
+    {
+      "category": "adversarial_domain",
+      "equivalent": false,
+      "stored": "How do I restart a frozen computer?",
+      "query": "How do I restart a frozen Python program?",
+      "reason": "guard_block: rare_word_mismatch(computer,program)",
+      "score": null
+    },
+    {
+      "category": "adversarial_entity",
+      "equivalent": false,
+      "stored": "What is the boiling point of water?",
+      "query": "What is the boiling point of mercury?",
+      "reason": "guard_block: rare_word_mismatch(mercury,water)",
+      "score": null
+    },
+    {
+      "category": "adversarial_entity",
+      "equivalent": false,
+      "stored": "When was the first iPhone released?",
+      "query": "When was the first Android phone released?",
+      "reason": "guard_block: rare_word_mismatch(android,iphone,phone)",
+      "score": null
+    },
+    {
+      "category": "adversarial_entity",
+      "equivalent": false,
+      "stored": "How tall is the Eiffel Tower?",
+      "query": "How tall is the Tokyo Tower?",
+      "reason": "guard_block: rare_word_mismatch(eiffel,tokyo)",
+      "score": null
+    },
+    {
+      "category": "adversarial_entity",
+      "equivalent": false,
+      "stored": "What language is spoken in Brazil?",
+      "query": "What language is spoken in Austria?",
+      "reason": "guard_block: rare_word_mismatch(austria,brazil)",
+      "score": null
+    },
+    {
+      "category": "adversarial_entity",
+      "equivalent": false,
+      "stored": "What is the speed of light?",
+      "query": "What is the speed of sound?",
+      "reason": "guard_block: rare_word_mismatch(light,sound)",
+      "score": null
+    },
+    {
+      "category": "adversarial_entity",
+      "equivalent": false,
+      "stored": "How do I tie a bowline knot?",
+      "query": "How do I tie a Windsor knot?",
+      "reason": "guard_block: rare_word_mismatch(bowline,windsor)",
+      "score": null
+    },
+    {
+      "category": "adversarial_entity",
+      "equivalent": false,
+      "stored": "What are the symptoms of a cold?",
+      "query": "What are the symptoms of the flu?",
+      "reason": "guard_block: rare_word_mismatch(cold,flu)",
+      "score": null
+    },
+    {
+      "category": "adversarial_adjective",
+      "equivalent": false,
+      "stored": "Write a SQL LEFT JOIN example.",
+      "query": "Write a SQL INNER JOIN example.",
+      "reason": "guard_block: rare_word_mismatch(inner,left)",
+      "score": null
+    },
+    {
+      "category": "adversarial_adjective",
+      "equivalent": false,
+      "stored": "Explain synchronous replication in PostgreSQL.",
+      "query": "Explain asynchronous replication in PostgreSQL.",
+      "reason": "guard_block: rare_word_mismatch(asynchronous,synchronous)",
+      "score": null
+    },
+    {
+      "category": "adversarial_entity",
+      "equivalent": false,
+      "stored": "Compare Redis and Memcached for caching.",
+      "query": "Compare Redis and Kafka for caching.",
+      "reason": "guard_block: rare_word_mismatch(kafka,memcached)",
+      "score": null
+    },
+    {
+      "category": "adversarial_entity",
+      "equivalent": false,
+      "stored": "How do I deploy FastAPI on AWS Lambda?",
+      "query": "How do I deploy FastAPI on Kubernetes?",
+      "reason": "guard_block: rare_word_mismatch(aws,kubernetes,lambda)",
+      "score": null
+    },
+    {
+      "category": "adversarial_entity",
+      "equivalent": false,
+      "stored": "Explain BFS graph traversal.",
+      "query": "Explain DFS graph traversal.",
+      "reason": "guard_block: rare_word_mismatch(bfs,dfs)",
+      "score": null
+    },
+    {
+      "category": "adversarial_entity",
+      "equivalent": false,
+      "stored": "What is the time complexity of merge sort?",
+      "query": "What is the space complexity of merge sort?",
+      "reason": "guard_block: rare_word_mismatch(space,time)",
+      "score": null
+    },
+    {
+      "category": "adversarial_entity",
+      "equivalent": false,
+      "stored": "How do I parse JSON in Python?",
+      "query": "How do I parse JSON in Rust?",
+      "reason": "guard_block: rare_word_mismatch(rust)",
+      "score": null
+    },
+    {
+      "category": "adversarial_adjective",
+      "equivalent": false,
+      "stored": "What is a shallow copy in Python?",
+      "query": "What is a deep copy in Python?",
+      "reason": "guard_block: rare_word_mismatch(deep,shallow)",
+      "score": null
+    },
+    {
+      "category": "paraphrase_framing",
+      "equivalent": true,
+      "stored": "Write a Python function that reverses a linked list.",
+      "query": "Can you write a Python function to reverse a linked list?",
+      "reason": "guard_block: rare_word_mismatch(reverse,reverses)",
+      "score": null
+    },
+    {
+      "category": "paraphrase_synonym_tradeoff",
+      "equivalent": true,
+      "stored": "What is the capital of France?",
+      "query": "What's the capital city of France?",
+      "reason": "guard_block: rare_word_mismatch(city)",
+      "score": null
+    }
+  ]
+}

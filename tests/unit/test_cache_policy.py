@@ -63,6 +63,7 @@ def test_normalized_prompt_collapses_whitespace():
         ("mock", "mock"),
         ("llama-3", "other"),
         ("gemini-2.0-flash", "gemini"),
+        ("gpt-oss-120b", "groq"),
     ],
 )
 def test_model_family_mapping(model, family):

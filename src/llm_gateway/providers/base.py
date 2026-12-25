@@ -12,9 +12,30 @@ without polluting anything else.
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from dataclasses import dataclass
 
 from llm_gateway.config import Settings
 from llm_gateway.schemas.openai_api import ChatCompletionRequest, ChatCompletionResponse
+
+
+@dataclass(frozen=True)
+class DiscoveredModel:
+    """Metadata for one model discovered live from a provider's catalog API (ADR-0008)."""
+
+    id: str
+    provider: str
+    display_name: str | None = None
+    description: str | None = None
+    input_token_limit: int | None = None
+    output_token_limit: int | None = None
+    supported_methods: tuple[str, ...] = ()
+    raw_name: str | None = None
+
+    def supports_chat(self) -> bool:
+        """True if the model supports chat/text generation (e.g. Gemini generateContent)."""
+        if not self.supported_methods:
+            return True
+        return "generateContent" in self.supported_methods
 
 
 class ProviderAdapter(ABC):
@@ -29,6 +50,10 @@ class ProviderAdapter(ABC):
     @abstractmethod
     async def health_check(self) -> bool:
         """Used by /v1/health and (Day 6) the chaos tooling."""
+
+    async def list_models(self) -> list[DiscoveredModel]:
+        """Discover models offered by this provider (ADR-0008). Optional by default."""
+        return []
 
     async def aclose(self) -> None:  # noqa: B027
         """Lifecycle hook — real adapters close their HTTP pools; the mock is

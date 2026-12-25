@@ -7,13 +7,14 @@ import asyncio
 import time
 from typing import Literal
 
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, HTTPException, Query, Request, Response
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from pydantic import BaseModel, model_validator
 
 from llm_gateway import __version__
 from llm_gateway.config import Environment
 from llm_gateway.providers.base import ProviderRegistry
+from llm_gateway.providers.catalog import ModelCatalog
 from llm_gateway.providers.mock_adapter import MockProvider
 from llm_gateway.schemas.errors import CacheDisabled, ChaosDisabled, ChaosTargetError
 
@@ -35,6 +36,22 @@ class HealthResponse(BaseModel):
     uptime_s: float
     environment: str
     providers: list[ProviderHealth]
+
+
+class ModelItem(BaseModel):
+    id: str
+    object: Literal["model"] = "model"
+    owned_by: str
+    display_name: str | None = None
+    description: str | None = None
+    input_token_limit: int | None = None
+    output_token_limit: int | None = None
+    supported_methods: list[str] = []
+
+
+class ModelListResponse(BaseModel):
+    object: Literal["list"] = "list"
+    data: list[ModelItem]
 
 
 class InvalidateRequest(BaseModel):
@@ -88,6 +105,42 @@ async def health(request: Request) -> HealthResponse:
         uptime_s=round(time.monotonic() - app.state.started_at, 1),
         environment=app.state.settings.app.environment.value,
         providers=providers,
+    )
+
+
+@router.get(
+    "/v1/models",
+    response_model=ModelListResponse,
+    summary="List live models discovered from registered providers (e.g. ?provider=gemini)",
+)
+async def list_models(
+    request: Request,
+    provider: str | None = Query(default=None, description="Filter by provider name, e.g. gemini"),
+    chat_only: bool = Query(default=False, description="Only models supporting chat/generateContent"),
+    refresh: bool = Query(default=False, description="Bypass TTL cache and fetch live from provider"),
+) -> ModelListResponse:
+    catalog: ModelCatalog | None = getattr(request.app.state, "catalog", None)
+    if catalog is None:
+        catalog = ModelCatalog(request.app.state.providers)
+    try:
+        discovered = await catalog.list_models(
+            provider=provider, chat_only=chat_only, refresh=refresh
+        )
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from None
+    return ModelListResponse(
+        data=[
+            ModelItem(
+                id=m.id,
+                owned_by=m.provider,
+                display_name=m.display_name,
+                description=m.description,
+                input_token_limit=m.input_token_limit,
+                output_token_limit=m.output_token_limit,
+                supported_methods=list(m.supported_methods),
+            )
+            for m in discovered
+        ]
     )
 
 

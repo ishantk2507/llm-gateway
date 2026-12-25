@@ -25,6 +25,8 @@ class CacheResult:
     similarity: float | None = None  # semantic hits and near-misses only (§5.5)
     response: ChatCompletionResponse | None = None
     near_miss: bool = False
+    near_miss_reason: str | None = None
+    guard_reason: str | None = None
 
 
 class CacheService:
@@ -54,7 +56,13 @@ class CacheService:
                 hit=True, layer="semantic", similarity=result.similarity, response=result.response
             )
         if result.status == "near_miss":
-            return CacheResult(hit=False, near_miss=True, similarity=result.similarity)
+            return CacheResult(
+                hit=False,
+                near_miss=True,
+                similarity=result.similarity,
+                near_miss_reason=result.near_miss_reason,
+                guard_reason=result.guard_reason,
+            )
         return CacheResult(hit=False)
 
     async def store(self, request: ChatCompletionRequest, response: ChatCompletionResponse) -> None:
@@ -95,7 +103,12 @@ class CacheService:
             await self._semantic.aclose()
 
 
-async def build_cache(settings: Settings) -> tuple[CacheService, object]:
+async def build_cache(
+    settings: Settings,
+    *,
+    verifier: object | None = None,
+    verifier_backend: str | None = None,
+) -> tuple[CacheService, object]:
     """Production wiring. Fails LOUDLY at startup if Redis is unreachable —
     a gateway that silently can't cache is a lie about its own behavior."""
     from redis import asyncio as aioredis
@@ -118,6 +131,8 @@ async def build_cache(settings: Settings) -> tuple[CacheService, object]:
         index_path=settings.cache.faiss_index_path,
         db_path=settings.cache.payload_store_path,
         settings=settings.cache,
+        verifier=verifier,  # type: ignore[arg-type]
+        verifier_backend=verifier_backend,
     )
     service = CacheService(
         exact=ExactCache(client, settings.cache.exact_ttl_seconds),

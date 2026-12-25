@@ -37,6 +37,7 @@ def create_app(
     *,
     providers: ProviderRegistry | None = None,
     cache: CacheService | None = None,
+    verifier_backend: str | None = None,
     pricing: PricingService | None = None,
     repository: RequestRepository | None = None,
     breakers: BreakerBoard | None = None,
@@ -55,7 +56,10 @@ def create_app(
         app.state.providers = providers or build_registry(settings)
         app.state.started_at = time.monotonic()
 
+        from llm_gateway.providers.catalog import ModelCatalog
         from llm_gateway.router.mapping import build_router
+
+        app.state.catalog = ModelCatalog(app.state.providers)
 
         app.state.router = (
             build_router(
@@ -75,7 +79,7 @@ def create_app(
             and settings.cache.enabled
             and settings.app.environment != Environment.TEST
         ):
-            service, redis_client = await build_cache(settings)
+            service, redis_client = await build_cache(settings, verifier_backend=verifier_backend)
             app.state.cache = service
 
         app.state.pricing = pricing
@@ -114,12 +118,14 @@ def create_app(
                 client, rpm=settings.auth.rate_limit_rpm, burst=settings.auth.rate_limit_burst
             )
 
+        active_verifier = verifier_backend or settings.cache.verifier_backend
         logger.info(
             "gateway_started",
             version=__version__,
             environment=settings.app.environment.value,
             providers=[p.name for p in app.state.providers.all()],
             cache_enabled=app.state.cache is not None,
+            verifier_backend=active_verifier if settings.cache.verifier_enabled else "none",
             router_enabled=app.state.router is not None,
             observability_enabled=app.state.repository is not None,
             auth_enabled=bool(settings.auth.api_keys),

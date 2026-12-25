@@ -128,6 +128,16 @@ class CacheSettings(BaseModel):
     embedder_threads: int = Field(default=4, ge=1)  # thread executor — never block the loop
     payload_store_path: Path = REPO_ROOT / "cache_payloads.db"
     faiss_index_path: Path = REPO_ROOT / "cache_vectors.index"
+    verifier_enabled: bool = True  # ADR-0007 equivalence guard master flag
+    verifier_backend: str = "lexical"  # "none" | "lexical" | "cross_encoder" | "onnx"
+    verifier_mode: str = "rare_word_and_constraints"  # lexical mode
+    verifier_corpus_path: Path = REPO_ROOT / "evals" / "golden_set.jsonl"
+    cross_encoder_model: str = "cross-encoder/quora-distilroberta-base"
+    cross_encoder_threshold: float = Field(default=0.75, gt=0.0, lt=1.0)
+    onnx_model_id: str = "GPTCache/albert-duplicate-onnx"
+    onnx_filename: str = "model.onnx"
+    onnx_threshold: float = Field(default=0.75, gt=0.0, lt=1.0)
+    verifier_threads: int = Field(default=2, ge=1)
 
     @model_validator(mode="after")
     def _near_miss_band_below_threshold(self) -> CacheSettings:

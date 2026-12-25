@@ -136,7 +136,12 @@ async def create_chat_completion(
         rule_fired=rule_fired,
     )
     if cache_result is not None and cache_result.near_miss:
-        bind_log_fields(near_miss=True, similarity_score=cache_result.similarity)
+        nm_fields: dict = {"near_miss": True, "similarity_score": cache_result.similarity}
+        if cache_result.near_miss_reason is not None:
+            nm_fields["near_miss_reason"] = cache_result.near_miss_reason
+        if cache_result.guard_reason is not None:
+            nm_fields["guard_block"] = cache_result.guard_reason
+        bind_log_fields(**nm_fields)
 
     breakers: BreakerBoard | None = getattr(http_request.app.state, "breakers", None)
     completion, provider_name = await execute_with_fallback(
