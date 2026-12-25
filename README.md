@@ -30,10 +30,10 @@ LLM Gateway puts one OpenAI-compatible proxy in front of all providers with an e
 | Metric | Measured Result | Reproduce With |
 |---|---|---|
 | Complexity router accuracy (`evals/golden_set.jsonl`, 1,154 prompts) | **0.940 Macro F1** (cheap 0.93 · std 0.93 · prem 0.96) | `uv run python evals/run_router_eval.py` |
-| Semantic cache baseline (`cosine_only` @ 0.95, 60-pair sweep) | **14.29% FPR** (5 wrong hits), 72.00% recall | `uv run python benchmarks/threshold_sweep.py --backend all` |
-| Semantic cache + L1 guard (`cosine` @ 0.88–0.90 + `lexical`) | **0.00% FPR**, **92.00% recall**, **0.012 ms** avg verify | `uv run python benchmarks/threshold_sweep.py --backend all` |
-| Semantic cache + L2 PyTorch Cross-Encoder (`quora-distilroberta-base` @ 0.95) | **0.00% FPR**, 68.00% recall, 105.12 ms avg verify | `uv run python benchmarks/threshold_sweep.py --backend cross_encoder` |
-| Semantic cache + L2 ONNX Cross-Encoder (`albert-duplicate-onnx` @ 0.88–0.90) | 14.29% FPR (thr 0.75), 100% recall, **69.50 ms** (~1.5x faster than PyTorch) | `uv sync --extra onnx && uv run python benchmarks/threshold_sweep.py --backend onnx` |
+| Semantic cache baseline (`cosine_only` @ 0.95, 101-pair sweep) | **34.43% FPR** (21 wrong hits), 65.00% recall, 57.02% F0.5 | `uv run python benchmarks/threshold_sweep.py --backend all` |
+| Semantic cache + L1 guard (`cosine` @ 0.88–0.90 + `lexical`) | **0.00% FPR**, **87.50% recall**, **97.22% F0.5**, **0.112 ms** avg | `uv run python benchmarks/threshold_sweep.py --backend all` |
+| Semantic cache + L2 PyTorch Cross-Encoder (`quora-distilroberta-base` @ 0.90) | 6.56% FPR, 72.50% recall, 84.30% F0.5, 65.09 ms avg | `uv run python benchmarks/threshold_sweep.py --backend cross_encoder` |
+| Semantic cache + L2 ONNX Cross-Encoder (`albert-duplicate-onnx` @ 0.90) | 8.20% FPR, **90.00% recall**, 88.24% F0.5, **46.89 ms** (~1.4x faster) | `uv sync --extra onnx && uv run python benchmarks/threshold_sweep.py --backend onnx` |
 | Adversarial verifier edge-case suite | **81 / 81 passing** (20 verifier/toggle + 61 red-team edge cases) | `uv run pytest tests/unit/test_cache_verifier.py tests/unit/test_adversarial_edge_cases.py` |
 
 Full benchmark methodology and sweep tables: [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) · Router eval: [`docs/ROUTER_EVAL.md`](docs/ROUTER_EVAL.md)
